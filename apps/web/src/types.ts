@@ -33,7 +33,10 @@ export type Repair = {
   streetAddress: string | null;
   city: string | null;
   itemName: string | null;
+  brand?: string | null;
+  model?: string | null;
   problemDescription: string | null;
+  intakeAnswers?: RepairIntakeAnswer[] | null;
   status: string;
   outcome: "YES" | "PARTIAL" | "NO" | null;
   material: string | null;
@@ -184,6 +187,14 @@ export type AnalyticsOverview = {
   repairsLast7: number;
   completedLast30: number;
   avgResolutionHours: number | null;
+  research?: {
+    runs: number;
+    rated: number;
+    helpful: number;
+    causeRated: number;
+    causeConfirmed: number;
+    questions: number;
+  } | null;
   statusBreakdown: Array<{ status: string; count: number }>;
   outcomeBreakdown: Array<{ outcome: string | null; count: number }>;
   articleTypeBreakdown: Array<{ type: string; count: number }>;
@@ -222,4 +233,75 @@ export type RepairFieldTranslation = {
 export type RepairTranslations = {
   itemName: RepairFieldTranslation | null;
   problemDescription: RepairFieldTranslation | null;
+};
+
+// ---- AI repair research (Research tab) ----
+export type RepairResearchLText = { de: string; en: string };
+export type RepairResearchLevel = "high" | "medium" | "low";
+
+export type RepairResearchResult = {
+  summary: RepairResearchLText;
+  device: { brand: string | null; model: string | null; confidence: RepairResearchLevel };
+  safetyWarnings: RepairResearchLText[];
+  likelyCauses: Array<{
+    title: RepairResearchLText;
+    explanation: RepairResearchLText;
+    likelihood: RepairResearchLevel;
+    checks: RepairResearchLText[];
+  }>;
+  knownIssues: RepairResearchLText[];
+  ownExperience?: RepairResearchLText[];
+  openingTips: RepairResearchLText[];
+  partsAndTools: Array<{ name: RepairResearchLText; partNumber: string | null; note: RepairResearchLText | null }>;
+  questionsForCustomer: RepairResearchLText[];
+  repairability: { rating: "easy" | "moderate" | "difficult" | "unlikely"; note: RepairResearchLText };
+  sources: Array<{ title: string; url: string; note: RepairResearchLText | null }>;
+};
+
+export type RepairResearchRun = {
+  id: string;
+  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+  trigger: string;
+  model: string | null;
+  result: RepairResearchResult | null;
+  errorMessage: string | null;
+  searchCount: number | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  requestedBy: { id: string; fullName: string; username: string } | null;
+  feedbackHelpful?: boolean | null;
+  feedbackCauseIndex?: number | null;
+  feedbackNote?: string | null;
+  feedbackAt?: string | null;
+  questions?: RepairResearchQuestion[];
+  pastRepairs?: Array<{ id: string; ref: string; item: string; outcome: string | null }>;
+};
+
+export type RepairResearchQuestion = {
+  id: string;
+  question: string;
+  status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+  answer: { text: RepairResearchLText; sources: Array<{ title: string; url: string }> } | null;
+  createdAt: string;
+  askedBy: { id: string; fullName: string; username: string } | null;
+};
+
+export type RepairResearchFeedback = { helpful: boolean | null; causeIndex: number | null; note: string | null };
+
+export type RepairResearchResponse = {
+  enabled: boolean;
+  canRun: boolean;
+  research: RepairResearchRun | null;
+  runCount: number;
+  outdated: boolean;
+};
+
+// ---- Intake helpers (type-plate photo, follow-up questions) ----
+export type RepairIntakeAnswer = { question: RepairResearchLText; answer: string };
+export type TypePlateReading = { readable: boolean; brand: string | null; model: string | null; details: string | null };
+export type CreateRepairOptions = {
+  printLabel?: boolean;
+  intakeAnswers?: RepairIntakeAnswer[];
+  typePlatePhoto?: File | null;
 };

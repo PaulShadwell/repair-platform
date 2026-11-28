@@ -20,7 +20,9 @@ import { inventoryRouter } from "./routes/inventory.js";
 import { repairMaterialsRouter } from "./routes/repairMaterials.js";
 import { feedbackRouter } from "./routes/feedback.js";
 import { analyticsRouter } from "./routes/analytics.js";
+import { phoneUploadRouter } from "./routes/phoneUpload.js";
 import { ensureStoragePaths } from "./services/storage.js";
+import { failInterruptedResearch } from "./services/research.js";
 
 const app = express();
 
@@ -47,6 +49,7 @@ app.use("/api/inventory", inventoryRouter);
 app.use("/api/repairs/:repairId/materials", repairMaterialsRouter);
 app.use("/api/feedback", feedbackRouter);
 app.use("/api/analytics", analyticsRouter);
+app.use("/api/phone-upload", phoneUploadRouter);
 app.use(errorHandler);
 
 async function ensureBootstrapData(): Promise<void> {
@@ -61,6 +64,7 @@ async function ensureBootstrapData(): Promise<void> {
 async function main(): Promise<void> {
   await ensureStoragePaths();
   await ensureBootstrapData();
+  await failInterruptedResearch();
   app.listen(config.port, () => {
     // eslint-disable-next-line no-console
     console.log(`API listening on http://localhost:${config.port}`);

@@ -80,8 +80,25 @@ analyticsRouter.get("/overview", requireAuth, async (req: AuthenticatedRequest, 
     : [];
   const userMap = new Map(users.map((u) => [u.id, u.fullName]));
 
+  // AI research: how often it ran and what the repairers said about it.
+  let research: Record<string, number> | null = null;
+  try {
+    const [runs, rated, helpful, causeRated, causeConfirmed, questions] = await Promise.all([
+      prisma.repairResearch.count({ where: { status: "COMPLETED" } }),
+      prisma.repairResearch.count({ where: { feedbackHelpful: { not: null } } }),
+      prisma.repairResearch.count({ where: { feedbackHelpful: true } }),
+      prisma.repairResearch.count({ where: { feedbackCauseIndex: { not: null } } }),
+      prisma.repairResearch.count({ where: { feedbackCauseIndex: { gte: 0 } } }),
+      prisma.repairResearchQuestion.count({ where: { status: "COMPLETED" } }),
+    ]);
+    if (runs > 0) research = { runs, rated, helpful, causeRated, causeConfirmed, questions };
+  } catch {
+    research = null;
+  }
+
   res.json({
     overview: {
+      research,
       totalRepairs,
       repairsLast30,
       repairsLast7,

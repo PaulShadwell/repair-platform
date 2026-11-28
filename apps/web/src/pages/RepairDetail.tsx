@@ -16,16 +16,21 @@ import {
   Package,
   Camera,
   History,
+  Sparkles,
+  Smartphone,
 } from "lucide-react";
 import { ThermalLabelPreview } from "../components/ThermalLabelPreview";
 import { useAppContext } from "../context/AppContext";
 import type { InventoryItem } from "../types";
 import { api } from "../api";
+import { RepairResearchTab } from "./RepairResearchTab";
+import { PhoneCaptureModal } from "../components/PhoneCaptureModal";
+import { useRepairResearch } from "./useRepairResearch";
 
 // ---------------------------------------------------------------------------
 // Tab types
 // ---------------------------------------------------------------------------
-type DetailTab = "details" | "work" | "parts" | "photos" | "history";
+type DetailTab = "details" | "research" | "work" | "parts" | "photos" | "history";
 
 // ---------------------------------------------------------------------------
 // MaterialAddRow (tightly coupled to RepairDetail)
@@ -218,10 +223,25 @@ export function RepairDetail() {
     intakeEditHint,
     outcomeEditHint,
     canEditRepairWork,
+    i18n,
+    loadRepairs,
+    scope,
+    searchText,
+    pagination,
+    sort,
+    viewMode,
+    listFilters,
   } = useAppContext();
 
   // -- Active tab --
   const [activeTab, setActiveTab] = useState<DetailTab>("details");
+
+  // -- AI research briefing (tab only shown when enabled for this café) --
+  const research = useRepairResearch(selectedRepair?.id);
+  const researchEnabled = research.data?.enabled === true;
+
+  // -- "Use your phone as the camera" (QR code) for the Photos tab --
+  const [showPhoneCapture, setShowPhoneCapture] = useState(false);
 
   // -- Local validation state --
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -283,6 +303,9 @@ export function RepairDetail() {
   // -- Tab definitions with counts --
   const tabs: { key: DetailTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { key: "details", label: t("tabDetails", "Details"), icon: <ClipboardList size={14} /> },
+    ...(researchEnabled
+      ? [{ key: "research" as const, label: t("tabResearch", "Research"), icon: <Sparkles size={14} /> }]
+      : []),
     { key: "work", label: t("tabWork", "Work"), icon: <Wrench size={14} /> },
     { key: "parts", label: t("tabParts", "Parts"), icon: <Package size={14} />, count: repairMaterials.length },
     { key: "photos", label: t("tabPhotos", "Photos"), icon: <Camera size={14} />, count: selectedRepair.photos.length },
@@ -531,6 +554,22 @@ export function RepairDetail() {
                       onChange={(e) => setRepairIntakeForm((prev) => ({ ...prev, itemName: e.target.value }))}
                     />
                   </label>
+                  <label>
+                    {t("brand")}
+                    <input
+                      value={repairIntakeForm.brand}
+                      maxLength={120}
+                      onChange={(e) => setRepairIntakeForm((prev) => ({ ...prev, brand: e.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    {t("model")}
+                    <input
+                      value={repairIntakeForm.model}
+                      maxLength={160}
+                      onChange={(e) => setRepairIntakeForm((prev) => ({ ...prev, model: e.target.value }))}
+                    />
+                  </label>
                   <label className="wide">
                     {t("problem")}
                     <textarea
@@ -615,6 +654,18 @@ export function RepairDetail() {
                       )}
                     </dd>
                   </div>
+                  {(selectedRepair.brand || selectedRepair.model) && (
+                    <>
+                      <div>
+                        <dt>{t("brand")}</dt>
+                        <dd>{selectedRepair.brand || "-"}</dd>
+                      </div>
+                      <div>
+                        <dt>{t("model")}</dt>
+                        <dd>{selectedRepair.model || "-"}</dd>
+                      </div>
+                    </>
+                  )}
                   <div className="wide">
                     <dt>{t("problem")}</dt>
                     <dd>
@@ -626,11 +677,32 @@ export function RepairDetail() {
                       )}
                     </dd>
                   </div>
+                  {Array.isArray(selectedRepair.intakeAnswers) && selectedRepair.intakeAnswers.length > 0 && (
+                    <div className="wide">
+                      <dt>{t("intakeAnswersTitle")}</dt>
+                      <dd>
+                        <ul className="intake-answers-list">
+                          {selectedRepair.intakeAnswers.map((entry, index) => (
+                            <li key={index}>
+                              <span className="intake-answers-question">
+                                {(i18n.language?.startsWith("en") ? entry.question.en : entry.question.de) ||
+                                  entry.question.de}
+                              </span>{" "}
+                              {entry.answer}
+                            </li>
+                          ))}
+                        </ul>
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </>
             )}
           </section>
         )}
+
+        {/* ── Research Tab ── */}
+        {activeTab === "research" && researchEnabled && <RepairResearchTab research={research} />}
 
         {/* ── Work Tab ── */}
         {activeTab === "work" && (
@@ -976,6 +1048,11 @@ export function RepairDetail() {
                       hidden
                     />
                   </label>
+                  {!isMobile && (
+                    <button type="button" className="btn-quiet photo-phone-btn" onClick={() => setShowPhoneCapture(true)}>
+                      <Smartphone size={14} /> {t("photosFromPhone")}
+                    </button>
+                  )}
                   <span className="photo-info-tip" title={t("photoRequirements")}>
                     &#9432;
                   </span>
@@ -1074,6 +1151,17 @@ export function RepairDetail() {
           </section>
         )}
       </div>
+
+      {/* ---- QR code: take photos for this repair with a phone ---- */}
+      <PhoneCaptureModal
+        open={showPhoneCapture}
+        onClose={() => setShowPhoneCapture(false)}
+        kind="REPAIR_PHOTOS"
+        repairId={selectedRepair.id}
+        onPhotosAdded={() =>
+          void loadRepairs(scope, searchText, pagination.page, sort, viewMode, false, listFilters)
+        }
+      />
 
       {/* ---- Thermal label preview ---- */}
       {showThermalPreview && (

@@ -36,6 +36,13 @@ enum ConnectionType {
   TCP
 }
 
+enum RepairResearchStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
 enum PrintJobStatus {
   PENDING
   PROCESSING
@@ -70,6 +77,8 @@ model User {
   feedbacks            Feedback[]         @relation("FeedbackAuthor")
   feedbackVotes        FeedbackVote[]     @relation("FeedbackVoter")
   feedbackComments     FeedbackComment[]  @relation("FeedbackCommenter")
+  requestedResearch    RepairResearch[]
+  researchQuestions    RepairResearchQuestion[]
 }
 
 model Role {
@@ -120,7 +129,10 @@ model Repair {
   city                String?
   source              String?
   itemName            String?
+  brand               String?
+  model               String?
   problemDescription  String?
+  intakeAnswers       Json? // follow-up questions asked at the counter: [{ question: { de, en }, answer }]
   technicianNotes     String?
   fixDescription      String?
   material            String?
@@ -147,6 +159,7 @@ model Repair {
   materials           RepairMaterial[]
   printLogs           PrintLog[]
   printJobs           PrintJob[]
+  research            RepairResearch[]
 
   @@index([assignedToUserId])
   @@index([customerId])
@@ -167,6 +180,57 @@ model RepairChangeHistory {
   changedBy     User?    @relation(fields: [changedById], references: [id], onDelete: SetNull)
 
   @@index([repairId, createdAt])
+}
+
+// AI research briefing for a repair (likely causes, checks, parts, sources).
+// One row per run, so re-runs keep their history on the repair record.
+model RepairResearch {
+  id                String               @id @default(uuid())
+  repairId          String
+  status            RepairResearchStatus @default(PENDING)
+  trigger           String               @default("AUTO") // AUTO (on intake) | MANUAL (re-run by a user)
+  requestedByUserId String?
+  model             String?
+  input             Json // snapshot of the intake data the research was based on
+  result            Json? // structured bilingual (de/en) briefing incl. sources
+  errorMessage      String?
+  searchCount       Int?
+  inputTokens       Int?
+  outputTokens      Int?
+  createdAt         DateTime             @default(now())
+  startedAt         DateTime?
+  completedAt       DateTime?
+  // Repairer feedback: was it helpful, and which suggested cause was the real one (-1 = none of them)
+  feedbackHelpful    Boolean?
+  feedbackCauseIndex Int?
+  feedbackNote       String?
+  feedbackByUserId   String?
+  feedbackAt         DateTime?
+  repair            Repair               @relation(fields: [repairId], references: [id], onDelete: Cascade)
+  requestedBy       User?                @relation(fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  questions         RepairResearchQuestion[]
+
+  @@index([repairId, createdAt])
+}
+
+// Follow-up question a repairer asked about a research briefing, with the AI's answer.
+model RepairResearchQuestion {
+  id            String               @id @default(uuid())
+  researchId    String
+  askedByUserId String?
+  question      String
+  status        RepairResearchStatus @default(PENDING)
+  answer        Json? // { text: { de, en }, sources: [{ title, url }] }
+  errorMessage  String?
+  searchCount   Int?
+  inputTokens   Int?
+  outputTokens  Int?
+  createdAt     DateTime             @default(now())
+  completedAt   DateTime?
+  research      RepairResearch       @relation(fields: [researchId], references: [id], onDelete: Cascade)
+  askedBy       User?                @relation(fields: [askedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([researchId, createdAt])
 }
 
 model RepairPhoto {
