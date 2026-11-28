@@ -1,10 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, Printer, ExternalLink, CheckCircle2, Eraser } from "lucide-react";
 import { useAppContext, ARTICLE_TYPE_OPTIONS } from "../context/AppContext";
 import { FormField } from "../components/FormField";
 import { Spinner } from "../components/Spinner";
 import { Modal } from "../components/Modal";
+import { IntakeQuestions, TypePlateCapture } from "./IntakeAssist";
+import { useIntakeAssist } from "./useIntakeAssist";
+import type { TypePlateReading } from "../types";
 
 type FieldErrors = Record<string, string>;
 
@@ -41,16 +44,37 @@ export function AddRepairForm() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
-  const formHasContent = Object.entries(newRepair).some(
-    ([key, value]) => key !== "createdDate" && String(value).trim().length > 0,
+  // -- AI intake helpers (type-plate photo, follow-up questions); hidden when not enabled --
+  const applyTypePlate = useCallback(
+    (reading: TypePlateReading) => {
+      setNewRepair((prev) => ({
+        ...prev,
+        brand: reading.brand ?? prev.brand,
+        model: reading.model ?? prev.model,
+      }));
+    },
+    [setNewRepair],
   );
+  const assist = useIntakeAssist(newRepair, applyTypePlate);
+  const resetAssist = assist.reset;
+
+  // A repair was created: the context has emptied the form, so empty the helpers too.
+  const lastCreatedRepairId = lastCreatedRepair?.id;
+  useEffect(() => {
+    resetAssist();
+  }, [lastCreatedRepairId, resetAssist]);
+
+  const formHasContent =
+    assist.hasContent ||
+    Object.entries(newRepair).some(([key, value]) => key !== "createdDate" && String(value).trim().length > 0);
 
   const handleClearForm = useCallback(() => {
     resetNewRepairForm();
+    resetAssist();
     setErrors({});
     setTouched({});
     setShowClearConfirm(false);
-  }, [resetNewRepairForm]);
+  }, [resetNewRepairForm, resetAssist]);
 
   const validate = useCallback(
     (field: string, value: string): string => {
@@ -116,8 +140,12 @@ export function AddRepairForm() {
     }
     setTouched({});
     setErrors({});
-    void createRepair(options);
-  }, [newRepair, validate, createRepair]);
+    void createRepair({
+      ...options,
+      intakeAnswers: assist.buildIntakeAnswers(),
+      typePlatePhoto: assist.typePlate.file,
+    });
+  }, [newRepair, validate, createRepair, assist]);
 
   return (
     <div className="admin-tab-content">
@@ -311,9 +339,31 @@ export function AddRepairForm() {
               data-field="itemName"
               value={newRepair.itemName}
               onChange={(e) => handleChange("itemName", e.target.value)}
-              onBlur={() => handleBlur("itemName")}
+              onBlur={() => {
+                handleBlur("itemName");
+                void assist.requestQuestions();
+              }}
             />
           </FormField>
+          {assist.enabled && <TypePlateCapture assist={assist} />}
+          <div className="add-repair-grid intake-brand-row">
+            <FormField label={t("brand")}>
+              <input
+                data-field="brand"
+                value={newRepair.brand}
+                maxLength={120}
+                onChange={(e) => handleChange("brand", e.target.value)}
+              />
+            </FormField>
+            <FormField label={t("model")}>
+              <input
+                data-field="model"
+                value={newRepair.model}
+                maxLength={160}
+                onChange={(e) => handleChange("model", e.target.value)}
+              />
+            </FormField>
+          </div>
           <FormField
             label={t("problem")}
             required
@@ -325,7 +375,10 @@ export function AddRepairForm() {
               rows={3}
               value={newRepair.problemDescription}
               onChange={(e) => handleChange("problemDescription", e.target.value)}
-              onBlur={() => handleBlur("problemDescription")}
+              onBlur={() => {
+                handleBlur("problemDescription");
+                void assist.requestQuestions();
+              }}
             />
           </FormField>
           {assignees.length > 0 && canAssignRepairs && (
@@ -343,6 +396,7 @@ export function AddRepairForm() {
               </select>
             </FormField>
           )}
+          {assist.enabled && <IntakeQuestions assist={assist} />}
         </div>
       </div>
       <div className="add-repair-actions">

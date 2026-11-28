@@ -13,6 +13,16 @@ import { generatePublicRef } from "../services/publicRef.js";
 import { resolvePhotoPath, storePhoto } from "../services/storage.js";
 import { buildLabelPayload, printPayload } from "../services/label.js";
 import { getRepairTranslations, isTranslationEnabled, warmRepairTranslations } from "../services/translation.js";
+import {
+  askResearchQuestion,
+  autoResearchRepair,
+  getRepairResearch,
+  isResearchEnabled,
+  saveResearchFeedback,
+  startRepairResearch,
+} from "../services/research.js";
+import { isIntakeAssistEnabled, readTypePlate, suggestIntakeQuestions } from "../services/intakeAssist.js";
+import { closePhoneSession, createPhoneSession, getPhoneSessionForUser } from "../services/phoneSessions.js";
 
 const { RepairStatus, Prisma: PrismaRuntime } = prismaClientPackage;
 type RepairCreateData = prismaClientPackage.Prisma.RepairUncheckedCreateInput;
@@ -22,12 +32,46 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024, files: 5 },
 });
 
+const intakeAnswerSchema = z.object({
+  question: z.object({ de: z.string().max(300), en: z.string().max(300) }),
+  answer: z.string().trim().min(1).max(500),
+});
+
+const typePlateUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+});
+
+const intakeQuestionsSchema = z.object({
+  productType: z.string().max(100).optional(),
+  brand: z.string().max(120).optional(),
+  model: z.string().max(160).optional(),
+  itemName: z.string().max(2000).optional(),
+  problemDescription: z.string().max(4000).optional(),
+});
+
+const researchFeedbackSchema = z.object({
+  helpful: z.boolean().nullable(),
+  causeIndex: z.number().int().min(-1).max(20).nullable(),
+  note: z.string().max(1000).nullable().optional(),
+});
+
+const researchQuestionSchema = z.object({ question: z.string().trim().min(3).max(600) });
+
+const phoneSessionSchema = z.object({
+  kind: z.enum(["TYPE_PLATE", "REPAIR_PHOTOS"]),
+  repairId: z.string().uuid().optional(),
+});
+
 const createRepairSchema = z.object({
   productType: z.string().optional(),
   createdDate: z.string().datetime().optional(),
   assignedToUserId: z.string().uuid().nullable().optional(),
   itemName: z.string().optional(),
+  brand: z.string().max(120).optional(),
+  model: z.string().max(160).optional(),
   problemDescription: z.string().optional(),
+  intakeAnswers: z.array(intakeAnswerSchema).max(6).optional(),
   firstName: z.string().optional(),
   lastName: z.string().optional(),
   email: z.string().email().optional(),
@@ -50,6 +94,8 @@ const updateRepairSchema = z.object({
   streetAddress: z.string().nullable().optional(),
   postcode: z.string().nullable().optional(),
   itemName: z.string().nullable().optional(),
+  brand: z.string().max(120).nullable().optional(),
+  model: z.string().max(160).nullable().optional(),
   problemDescription: z.string().nullable().optional(),
   status: z.nativeEnum(RepairStatus).optional(),
   notified: z.boolean().nullable().optional(),
@@ -238,7 +284,10 @@ const POS_FIELD_KEYS = new Set([
   "email",
   "phone",
   "itemName",
+  "brand",
+  "model",
   "problemDescription",
+  "intakeAnswers",
   "assignedToUserId",
   "customerId",
   "notified",
@@ -255,6 +304,8 @@ const REPAIRER_FIELD_KEYS = new Set([
   "assignedToUserId",
   "notified",
   "itemName",
+  "brand",
+  "model",
   "problemDescription",
   "productType",
 ]);
@@ -332,6 +383,8 @@ repairsRouter.get("/", async (req: AuthenticatedRequest, res) => {
     const queryOrClauses: any[] = [
       { publicRef: { contains: query, mode: "insensitive" } },
       { itemName: { contains: query, mode: "insensitive" } },
+      { brand: { contains: query, mode: "insensitive" } },
+      { model: { contains: query, mode: "insensitive" } },
       { problemDescription: { contains: query, mode: "insensitive" } },
       { firstName: { contains: query, mode: "insensitive" } },
       { lastName: { contains: query, mode: "insensitive" } },
@@ -522,6 +575,8 @@ repairsRouter.get("/export/csv", async (req: AuthenticatedRequest, res) => {
     "createdDate",
     "completedAt",
     "updatedAt",
+    "brand",
+    "model",
   ];
 
   const lines = [header.join(",")];
@@ -549,6 +604,8 @@ repairsRouter.get("/export/csv", async (req: AuthenticatedRequest, res) => {
       repair.createdDate?.toISOString() ?? "",
       repair.completedAt?.toISOString() ?? "",
       repair.updatedAt.toISOString(),
+      repair.brand ?? "",
+      repair.model ?? "",
     ];
     lines.push(row.map(csvCell).join(","));
   }
@@ -558,6 +615,138 @@ repairsRouter.get("/export/csv", async (req: AuthenticatedRequest, res) => {
   res.setHeader("content-disposition", `attachment; filename="${filename}"`);
   res.status(200).send(lines.join("\n"));
 });
+
+// ---- "Use your phone as the camera": QR-code sessions (see services/phoneSessions.ts) ----
+
+repairsRouter.post("/phone-session", async (req: AuthenticatedRequest, res) => {
+  const parsed = phoneSessionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid payload" });
+    return;
+  }
+  const user = req.user!;
+  let label = "";
+  let repairId: string | null = null;
+
+  if (parsed.data.kind === "TYPE_PLATE") {
+    if (!hasPermission(user.roles, "repairs:create")) {
+      res.status(403).json({ message: "Forbidden" });
+      return;
+    }
+  } else {
+    const repair = parsed.data.repairId
+      ? await prisma.repair.findUnique({
+          where: { id: parsed.data.repairId },
+          select: { id: true, assignedToUserId: true, repairNumber: true, itemName: true },
+        })
+      : null;
+    if (!repair) {
+      res.status(404).json({ message: "Repair not found" });
+      return;
+    }
+    if (!canViewRepair(req, repair.assignedToUserId)) {
+      res.status(403).json({ message: "Forbidden" });
+      return;
+    }
+    repairId = repair.id;
+    // Shown on the phone so the volunteer sees which item the photos go to. No customer data.
+    label = [repair.repairNumber ? `#${repair.repairNumber}` : "", repair.itemName ?? ""].filter(Boolean).join(" · ");
+  }
+
+  const session = createPhoneSession({ kind: parsed.data.kind, userId: user.id, repairId, label });
+  res.status(201).json({
+    id: session.id,
+    token: session.token,
+    kind: session.kind,
+    expiresAt: new Date(session.expiresAt).toISOString(),
+  });
+});
+
+repairsRouter.get("/phone-session/:sessionId", (req: AuthenticatedRequest, res) => {
+  const session = getPhoneSessionForUser(String(req.params.sessionId), req.user!.id);
+  if (!session) {
+    res.status(404).json({ message: "Session expired" });
+    return;
+  }
+  res.json({
+    kind: session.kind,
+    expiresAt: new Date(session.expiresAt).toISOString(),
+    uploadCount: session.uploadCount,
+    hasPhoto: session.photo !== null,
+    reading: session.reading,
+    readingStatus: session.readingStatus,
+  });
+});
+
+repairsRouter.get("/phone-session/:sessionId/photo", (req: AuthenticatedRequest, res) => {
+  const session = getPhoneSessionForUser(String(req.params.sessionId), req.user!.id);
+  if (!session?.photo) {
+    res.status(404).json({ message: "No photo yet" });
+    return;
+  }
+  res.setHeader("content-type", session.photo.mimeType);
+  res.setHeader("cache-control", "no-store");
+  res.send(session.photo.buffer);
+});
+
+repairsRouter.delete("/phone-session/:sessionId", (req: AuthenticatedRequest, res) => {
+  closePhoneSession(String(req.params.sessionId), req.user!.id);
+  res.status(204).end();
+});
+
+// ---- Intake helpers for the counter (AI): type-plate photo reading and follow-up questions ----
+
+repairsRouter.get("/intake-assist", (req: AuthenticatedRequest, res) => {
+  res.json({ enabled: isIntakeAssistEnabled() && hasPermission(req.user!.roles, "repairs:create") });
+});
+
+repairsRouter.post("/intake-assist/questions", async (req: AuthenticatedRequest, res) => {
+  if (!hasPermission(req.user!.roles, "repairs:create")) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+  if (!isIntakeAssistEnabled()) {
+    res.status(409).json({ message: "Intake assistance is not enabled" });
+    return;
+  }
+  const parsed = intakeQuestionsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid payload" });
+    return;
+  }
+  try {
+    res.json({ questions: await suggestIntakeQuestions(parsed.data) });
+  } catch (error) {
+    console.warn(`[intake-assist] questions: ${(error as Error).message}`);
+    res.status(502).json({ message: "Could not suggest questions" });
+  }
+});
+
+repairsRouter.post(
+  "/intake-assist/type-plate",
+  typePlateUpload.single("photo"),
+  async (req: AuthenticatedRequest, res) => {
+    if (!hasPermission(req.user!.roles, "repairs:create")) {
+      res.status(403).json({ message: "Forbidden" });
+      return;
+    }
+    if (!isIntakeAssistEnabled()) {
+      res.status(409).json({ message: "Intake assistance is not enabled" });
+      return;
+    }
+    const file = req.file;
+    if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
+      res.status(400).json({ message: "A JPEG, PNG or WebP photo is required" });
+      return;
+    }
+    try {
+      res.json({ typePlate: await readTypePlate(file.buffer, file.mimetype) });
+    } catch (error) {
+      console.warn(`[intake-assist] type plate: ${(error as Error).message}`);
+      res.status(502).json({ message: "Could not read the type plate" });
+    }
+  },
+);
 
 repairsRouter.post("/", async (req: AuthenticatedRequest, res) => {
   if (!hasPermission(req.user!.roles, "repairs:create")) {
@@ -664,6 +853,7 @@ repairsRouter.post("/", async (req: AuthenticatedRequest, res) => {
   });
 
   warmRepairTranslations(repair.id, repair);
+  autoResearchRepair(repair.id, user.id);
   res.status(201).json({ repair });
 });
 
@@ -769,6 +959,136 @@ repairsRouter.get("/:id/translation", async (req: AuthenticatedRequest, res) => 
 
   const translation = await getRepairTranslations(repair.id, repair);
   res.json({ enabled: isTranslationEnabled(), translation });
+});
+
+// AI research briefing for a repair (latest run). The web client polls this while a run is in progress.
+repairsRouter.get("/:id/research", async (req: AuthenticatedRequest, res) => {
+  const repairId = String(req.params.id);
+  const repair = await prisma.repair.findUnique({
+    where: { id: repairId },
+    select: {
+      id: true,
+      assignedToUserId: true,
+      productType: true,
+      itemName: true,
+      brand: true,
+      model: true,
+      problemDescription: true,
+    },
+  });
+
+  if (!repair) {
+    res.status(404).json({ message: "Repair not found" });
+    return;
+  }
+  if (!canViewRepair(req, repair.assignedToUserId)) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+
+  const enabled = isResearchEnabled();
+  const canRun = enabled && hasPermission(req.user!.roles, "repairs:update");
+  res.json({ enabled, canRun, ...(await getRepairResearch(repair.id, repair)) });
+});
+
+// Start a new research run (re-run). Repairers, supervisors and admins only.
+repairsRouter.post("/:id/research", async (req: AuthenticatedRequest, res) => {
+  const repairId = String(req.params.id);
+  if (!hasPermission(req.user!.roles, "repairs:update")) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+  const repair = await prisma.repair.findUnique({
+    where: { id: repairId },
+    select: { id: true, assignedToUserId: true },
+  });
+  if (!repair) {
+    res.status(404).json({ message: "Repair not found" });
+    return;
+  }
+  if (!canViewRepair(req, repair.assignedToUserId)) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+
+  const outcome = await startRepairResearch({
+    repairId: repair.id,
+    trigger: "MANUAL",
+    requestedByUserId: req.user!.id,
+  });
+  if (!outcome.started && outcome.reason === "disabled") {
+    res.status(409).json({ message: "Research is not enabled", reason: outcome.reason });
+    return;
+  }
+  if (!outcome.started && outcome.reason === "nothing_to_research") {
+    res.status(400).json({ message: "Item description or problem is required", reason: outcome.reason });
+    return;
+  }
+  res.status(outcome.started ? 202 : 200).json(outcome);
+});
+
+/** Loads the repair for a research action and checks the caller may work on it. */
+async function repairForResearchAction(req: AuthenticatedRequest): Promise<string | null> {
+  if (!hasPermission(req.user!.roles, "repairs:update")) return null;
+  const repair = await prisma.repair.findUnique({
+    where: { id: String(req.params.id) },
+    select: { id: true, assignedToUserId: true },
+  });
+  if (!repair || !canViewRepair(req, repair.assignedToUserId)) return null;
+  return repair.id;
+}
+
+// Repairer feedback on a research briefing: helpful or not, and which suggested cause was right.
+repairsRouter.put("/:id/research/:researchId/feedback", async (req: AuthenticatedRequest, res) => {
+  const repairId = await repairForResearchAction(req);
+  if (!repairId) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+  const parsed = researchFeedbackSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid payload" });
+    return;
+  }
+  const saved = await saveResearchFeedback({
+    repairId,
+    researchId: String(req.params.researchId),
+    userId: req.user!.id,
+    helpful: parsed.data.helpful,
+    causeIndex: parsed.data.causeIndex,
+    note: parsed.data.note ?? null,
+  });
+  if (!saved) {
+    res.status(404).json({ message: "Research not found" });
+    return;
+  }
+  res.status(204).end();
+});
+
+// Follow-up question about a research briefing. Answered in the background; the client polls.
+repairsRouter.post("/:id/research/:researchId/questions", async (req: AuthenticatedRequest, res) => {
+  const repairId = await repairForResearchAction(req);
+  if (!repairId) {
+    res.status(403).json({ message: "Forbidden" });
+    return;
+  }
+  const parsed = researchQuestionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: "Invalid payload" });
+    return;
+  }
+  const outcome = await askResearchQuestion({
+    repairId,
+    researchId: String(req.params.researchId),
+    userId: req.user!.id,
+    question: parsed.data.question,
+  });
+  if (outcome.asked) {
+    res.status(202).json(outcome);
+    return;
+  }
+  const status = outcome.reason === "not_found" ? 404 : outcome.reason === "limit" ? 429 : 409;
+  res.status(status).json({ message: "Question not accepted", reason: outcome.reason });
 });
 
 repairsRouter.patch("/:id", async (req: AuthenticatedRequest, res) => {
@@ -1040,6 +1360,10 @@ repairsRouter.post("/:id/photos", upload.array("photos", 5), async (req: Authent
     return;
   }
 
+  // Optional caption for all uploaded files (used for the type-plate photo taken at intake).
+  const uploadCaption =
+    typeof req.body?.caption === "string" && req.body.caption.trim() ? req.body.caption.trim().slice(0, 200) : null;
+
   const created = [];
   for (const file of files) {
     const extension = path.extname(file.originalname).replace(".", "") || "bin";
@@ -1051,6 +1375,7 @@ repairsRouter.post("/:id/photos", upload.array("photos", 5), async (req: Authent
         originalFileName: file.originalname,
         mimeType: file.mimetype,
         checksum: stored.checksum,
+        caption: uploadCaption,
         createdByUserId: req.user?.id,
       },
     });

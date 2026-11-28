@@ -19,6 +19,7 @@ import {
   usbPrinterDisplayName,
 } from "../services/webUsbPrinter";
 import type {
+  CreateRepairOptions,
   Assignee,
   DashboardMetrics,
   InventoryItem,
@@ -184,6 +185,8 @@ export type AppContextValue = {
     email: string;
     phone: string;
     itemName: string;
+    brand: string;
+    model: string;
     problemDescription: string;
   };
   setRepairIntakeForm: React.Dispatch<React.SetStateAction<{
@@ -196,6 +199,8 @@ export type AppContextValue = {
     email: string;
     phone: string;
     itemName: string;
+    brand: string;
+    model: string;
     problemDescription: string;
   }>>;
   repairWorkForm: {
@@ -228,6 +233,8 @@ export type AppContextValue = {
     email: string;
     phone: string;
     itemName: string;
+    brand: string;
+    model: string;
     problemDescription: string;
     assignedToUserId: string;
     customerId: string;
@@ -242,6 +249,8 @@ export type AppContextValue = {
     email: string;
     phone: string;
     itemName: string;
+    brand: string;
+    model: string;
     problemDescription: string;
     assignedToUserId: string;
     customerId: string;
@@ -464,7 +473,7 @@ export type AppContextValue = {
     syncUrl?: boolean,
     nextFilters?: { status?: string; notified?: boolean },
   ) => Promise<void>;
-  createRepair: (options?: { printLabel?: boolean }) => Promise<void>;
+  createRepair: (options?: CreateRepairOptions) => Promise<void>;
   lastCreatedRepair: Repair | null;
   setLastCreatedRepair: React.Dispatch<React.SetStateAction<Repair | null>>;
   createRepairer: () => Promise<void>;
@@ -625,6 +634,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     email: "",
     phone: "",
     itemName: "",
+    brand: "",
+    model: "",
     problemDescription: "",
   });
   const [repairWorkForm, setRepairWorkForm] = useState({
@@ -647,6 +658,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     email: "",
     phone: "",
     itemName: "",
+    brand: "",
+    model: "",
     problemDescription: "",
     assignedToUserId: "",
     customerId: "",
@@ -867,6 +880,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         repairIntakeForm.email !== (selectedRepair.email ?? "") ||
         repairIntakeForm.phone !== (selectedRepair.phone ?? "") ||
         repairIntakeForm.itemName !== (selectedRepair.itemName ?? "") ||
+        repairIntakeForm.brand !== (selectedRepair.brand ?? "") ||
+        repairIntakeForm.model !== (selectedRepair.model ?? "") ||
         repairIntakeForm.problemDescription !== (selectedRepair.problemDescription ?? "")),
   );
   const currentRepairStatusForForm =
@@ -1273,6 +1288,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       email: "",
       phone: "",
       itemName: "",
+      brand: "",
+      model: "",
       problemDescription: "",
       assignedToUserId: "",
       customerId: "",
@@ -1577,7 +1594,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function createRepair(options?: { printLabel?: boolean }): Promise<void> {
+  async function createRepair(options?: CreateRepairOptions): Promise<void> {
     const missing: string[] = [];
     if (!newRepair.firstName.trim()) missing.push(t("firstName"));
     if (!newRepair.lastName.trim()) missing.push(t("lastName"));
@@ -1605,11 +1622,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: newRepair.email || undefined,
         phone: newRepair.phone || undefined,
         itemName: newRepair.itemName || undefined,
+        brand: newRepair.brand.trim() || undefined,
+        model: newRepair.model.trim() || undefined,
         problemDescription: newRepair.problemDescription || undefined,
+        intakeAnswers: options?.intakeAnswers?.length ? options.intakeAnswers : undefined,
         assignedToUserId: newRepair.assignedToUserId || null,
         customerId: newRepair.customerId.trim() || undefined,
       });
       const created = response.data.repair;
+      if (options?.typePlatePhoto && created?.id) {
+        // Keep the type-plate photo taken at intake with the repair. Not fatal if it fails.
+        try {
+          const formData = new FormData();
+          formData.append("photos", options.typePlatePhoto);
+          formData.append("caption", t("typePlateCaption"));
+          await api.post(`/repairs/${created.id}/photos`, formData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+        } catch {
+          showToast(t("typePlateUploadFailed"), "error");
+        }
+      }
       setLastCreatedRepair(created);
       setNewRepair({
         productType: "",
@@ -1621,6 +1654,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: "",
         phone: "",
         itemName: "",
+        brand: "",
+        model: "",
         problemDescription: "",
         assignedToUserId: "",
         customerId: "",
@@ -1681,6 +1716,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: repairIntakeForm.email || null,
         phone: repairIntakeForm.phone || null,
         itemName: repairIntakeForm.itemName || null,
+        brand: repairIntakeForm.brand.trim() || null,
+        model: repairIntakeForm.model.trim() || null,
         problemDescription: repairIntakeForm.problemDescription || null,
       });
       await loadRepairs(scope, searchText, pagination.page, sort, viewMode, false, listFilters);
@@ -2725,6 +2762,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email: "",
         phone: "",
         itemName: "",
+        brand: "",
+        model: "",
         problemDescription: "",
       });
       setRepairWorkForm({
@@ -2747,6 +2786,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       email: selectedRepair.email ?? "",
       phone: selectedRepair.phone ?? "",
       itemName: selectedRepair.itemName ?? "",
+      brand: selectedRepair.brand ?? "",
+      model: selectedRepair.model ?? "",
       problemDescription: selectedRepair.problemDescription ?? "",
     });
     setRepairWorkForm({

@@ -97,6 +97,39 @@ export function AnalyticsDashboard() {
         </div>
       </div>
 
+      {/* ── AI research ── */}
+      {overview.research && (
+        <div className="analytics-section card">
+          <h3>{t("analyticsResearchTitle")}</h3>
+          <div className="analytics-kpi-grid">
+            <div className="analytics-kpi-card">
+              <div className="kpi-value">{overview.research.runs}</div>
+              <div className="kpi-label">{t("analyticsResearchRuns")}</div>
+            </div>
+            <div className="analytics-kpi-card">
+              <div className="kpi-value">
+                {overview.research.rated > 0
+                  ? `${Math.round((overview.research.helpful / overview.research.rated) * 100)}%`
+                  : "—"}
+              </div>
+              <div className="kpi-label">{t("analyticsResearchHelpful", { count: overview.research.rated })}</div>
+            </div>
+            <div className="analytics-kpi-card">
+              <div className="kpi-value">
+                {overview.research.causeRated > 0
+                  ? `${Math.round((overview.research.causeConfirmed / overview.research.causeRated) * 100)}%`
+                  : "—"}
+              </div>
+              <div className="kpi-label">{t("analyticsResearchCause", { count: overview.research.causeRated })}</div>
+            </div>
+            <div className="analytics-kpi-card">
+              <div className="kpi-value">{overview.research.questions}</div>
+              <div className="kpi-label">{t("analyticsResearchQuestions")}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Trends Chart ── */}
       <div className="analytics-section card">
         <div className="analytics-section-header">

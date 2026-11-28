@@ -27,4 +27,14 @@ export const config = {
   anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? "",
   translationModel: process.env.TRANSLATION_MODEL ?? "claude-haiku-5-5",
   translationTimeoutMs: Number(process.env.TRANSLATION_TIMEOUT_MS ?? 15000),
+  // AI repair research (web search). Off unless RESEARCH_ENABLED=true and ANTHROPIC_API_KEY is set.
+  researchEnabled: String(process.env.RESEARCH_ENABLED ?? "false").toLowerCase() === "true",
+  researchModel: process.env.RESEARCH_MODEL ?? "claude-sonnet-5-5",
+  researchWebSearchTool: process.env.RESEARCH_WEB_SEARCH_TOOL ?? "web_search_20250305",
+  researchMaxSearches: Number(process.env.RESEARCH_MAX_SEARCHES ?? 5),
+  researchTimeoutMs: Number(process.env.RESEARCH_TIMEOUT_MS ?? 240000),
+  researchConcurrency: Number(process.env.RESEARCH_CONCURRENCY ?? 2),
+  // Intake helpers at the counter (type-plate photo reading, follow-up questions). On when research is on.
+  intakeAssistModel: process.env.INTAKE_ASSIST_MODEL ?? "claude-haiku-5-5",
+  intakeAssistTimeoutMs: Number(process.env.INTAKE_ASSIST_TIMEOUT_MS ?? 20000),
 };

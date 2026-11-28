@@ -52,6 +52,10 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       TRANSLATION_MODEL: ${TRANSLATION_MODEL:-claude-haiku-5-5}
+      RESEARCH_ENABLED: ${RESEARCH_ENABLED:-false}
+      RESEARCH_MODEL: ${RESEARCH_MODEL:-claude-sonnet-5-5}
+      RESEARCH_MAX_SEARCHES: ${RESEARCH_MAX_SEARCHES:-5}
+      INTAKE_ASSIST_MODEL: ${INTAKE_ASSIST_MODEL:-claude-haiku-5-5}
       DEFAULT_PRINTER_MODE: ${DEFAULT_PRINTER_MODE:-spool}
     volumes:
       - api_storage:/app/storage
