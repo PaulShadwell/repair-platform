@@ -103,7 +103,7 @@ export function ForcePasswordChange() {
             </div>
           </label>
         </div>
-        <div className="detail-header-actions">
+        <div className="force-password-actions">
           <button
             disabled={busyActions.changePassword}
             onClick={() => void changeMyPassword()}

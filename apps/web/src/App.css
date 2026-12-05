@@ -4036,3 +4036,20 @@ button {
     justify-content: center;
   }
 }
+
+/* Forced password change: own action row so the mobile rule that hides
+   .detail-header-actions (repair detail page) never hides these buttons. */
+.force-password-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+@media (max-width: 900px) {
+  .force-password-actions > button {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
