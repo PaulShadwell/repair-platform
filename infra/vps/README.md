@@ -85,7 +85,7 @@ kubectl -n repair-platform exec deploy/repair-platform-api -- tar -czf - -C /app
 scripts/restore.sh turbenthal turbenthal.dump turbenthal-storage.tgz
 ```
 
-Then re-pair the print agents on the POS laptops against `https://turbenthal.rctrepairs.ch/api`
+Then re-pair the print agents on the POS laptops against `https://turbenthal.rctrepairs.ch` (no `/api`; the agent adds it)
 (pairing codes are stored in the migrated database, so existing pairings survive if the agent URL is updated).
 
 ## Updating

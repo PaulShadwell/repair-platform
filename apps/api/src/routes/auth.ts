@@ -78,6 +78,23 @@ function isMissingTableError(error: unknown, tableName: string): boolean {
   );
 }
 
+/**
+ * Usernames are matched case-insensitively and with surrounding spaces removed,
+ * because phone keyboards capitalise the first letter ("Admin", "Paul.shadwell").
+ * An exact match wins if two accounts differ only by case.
+ */
+async function resolveLoginUsername(raw: string): Promise<string> {
+  const typed = raw.trim();
+  const candidates = await prisma.user.findMany({
+    where: { username: { equals: typed, mode: "insensitive" } },
+    select: { username: true },
+    take: 5,
+  });
+  const exact = candidates.find((c) => c.username === typed);
+  if (exact) return exact.username;
+  return candidates.length === 1 ? candidates[0].username : typed;
+}
+
 export const authRouter = Router();
 
 authRouter.post("/login", async (req, res) => {
@@ -86,6 +103,8 @@ authRouter.post("/login", async (req, res) => {
     res.status(400).json({ message: "Invalid payload" });
     return;
   }
+
+  const loginUsername = await resolveLoginUsername(parsed.data.username);
 
   let user:
     | {
@@ -108,7 +127,7 @@ authRouter.post("/login", async (req, res) => {
     | null = null;
   try {
     user = await prisma.user.findUnique({
-      where: { username: parsed.data.username },
+      where: { username: loginUsername },
       select: {
         id: true,
         username: true,
@@ -124,7 +143,7 @@ authRouter.post("/login", async (req, res) => {
       throw error;
     }
     user = await prisma.user.findUnique({
-      where: { username: parsed.data.username },
+      where: { username: loginUsername },
       select: {
         id: true,
         username: true,
@@ -251,7 +270,7 @@ authRouter.post("/forgot-password", async (req, res) => {
     | null = null;
   try {
     user = await prisma.user.findUnique({
-      where: { username: parsed.data.username },
+      where: { username: await resolveLoginUsername(parsed.data.username) },
       select: {
         id: true,
         isActive: true,

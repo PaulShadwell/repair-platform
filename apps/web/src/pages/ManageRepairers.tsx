@@ -96,6 +96,9 @@ export function ManageRepairers() {
             <input
               name="new-user-username"
               autoComplete="new-username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={newRepairer.username}
               onChange={(e) => handleAddUserChange("username", e.target.value)}
               onBlur={() => handleAddUserBlur("username")}

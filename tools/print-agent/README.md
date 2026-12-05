@@ -15,13 +15,17 @@ The code is valid for 10 minutes.
 ```bash
 cd tools/print-agent
 node agent.mjs pair \
-  --api "https://repair-platform.techvee.cloud" \
+  --api "https://turbenthal.rctrepairs.ch" \
   --code "<PAIRCODE>" \
   --name "Cafe-Laptop-1" \
   --printer "Label_TD80"
 ```
 
 This stores config at `~/.repair-platform-print-agent.json`.
+
+`--api` is the café's site address **without** `/api` (the agent adds `/api/...` itself),
+e.g. `https://turbenthal.rctrepairs.ch` or `https://seuzach.rctrepairs.ch`.
+To move an agent to a new server, create a new pair code there and run `pair` again; it overwrites the old config.
 
 ### 3) Run agent
 
@@ -31,6 +35,18 @@ node agent.mjs run
 ```
 
 Agent polls cloud for jobs and prints locally using `lp -o raw`.
+
+### Auto-start on Linux POS laptops (systemd)
+
+After pairing once:
+
+```bash
+cd tools/print-agent
+./install-systemd.sh
+```
+
+Check with `systemctl --user status repair-print-agent` and follow logs with
+`journalctl --user -u repair-print-agent -f`. Remove with `./install-systemd.sh --remove`.
 
 ### Optional: auto-start on macOS login (launchd)
 

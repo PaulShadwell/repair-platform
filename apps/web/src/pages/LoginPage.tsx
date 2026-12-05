@@ -96,6 +96,9 @@ export function LoginPage() {
           <input
             name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
             aria-describedby={errors.username ? "login-username-error" : undefined}
             onChange={() => {
@@ -160,6 +163,9 @@ export function LoginPage() {
                   setForgotPasswordForm((prev) => ({ ...prev, username: event.target.value }))
                 }
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
               />
             </label>
 
