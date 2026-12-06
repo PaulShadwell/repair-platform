@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Save, Power, KeyRound, Trash2 } from "lucide-react";
+import { Plus, Save, Power, KeyRound, Trash2, Pencil, X, Check } from "lucide-react";
+import { api } from "../api";
 import { useAppContext, ROLE_OPTIONS } from "../context/AppContext";
 import { FormField } from "../components/FormField";
 import { Spinner } from "../components/Spinner";
@@ -22,7 +23,45 @@ export function ManageRepairers() {
     deleteUser,
     adminTab,
     setAdminTab,
+    loadRepairers,
+    showToast,
   } = useAppContext();
+
+  // Inline editing of a user's name and recovery email (admin).
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ fullName: "", recoveryEmail: "" });
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const startEdit = useCallback((user: { id: string; fullName: string; recoveryEmail?: string | null }) => {
+    setEditingId(user.id);
+    setEditDraft({ fullName: user.fullName, recoveryEmail: user.recoveryEmail ?? "" });
+  }, []);
+
+  const saveProfile = useCallback(async () => {
+    if (!editingId) return;
+    const fullName = editDraft.fullName.trim();
+    const recoveryEmail = editDraft.recoveryEmail.trim();
+    if (fullName.length < 2) {
+      showToast(t("fieldRequired"), "error");
+      return;
+    }
+    if (recoveryEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) {
+      showToast(t("invalidEmailAddress"), "error");
+      return;
+    }
+    setSavingProfile(true);
+    try {
+      await api.patch(`/users/${editingId}/profile`, { fullName, recoveryEmail });
+      await loadRepairers();
+      setEditingId(null);
+      showToast(t("userProfileUpdated"));
+    } catch (err: unknown) {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      showToast(status === 409 ? t("recoveryEmailInUse") : t("userProfileUpdateFailed"), "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  }, [editingId, editDraft, loadRepairers, showToast, t]);
 
   const [addUserErrors, setAddUserErrors] = useState<Record<string, string>>({});
   const [addUserTouched, setAddUserTouched] = useState<Record<string, boolean>>({});
@@ -186,8 +225,39 @@ export function ManageRepairers() {
           {repairers.map((repairer) => (
             <tr key={repairer.id}>
               <td>{repairer.username}</td>
-              <td>{repairer.fullName}</td>
-              <td>{repairer.recoveryEmail ?? "-"}</td>
+              {editingId === repairer.id ? (
+                <>
+                  <td>
+                    <input
+                      aria-label={t("fullName")}
+                      value={editDraft.fullName}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, fullName: e.target.value }))}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="email"
+                      inputMode="email"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      aria-label={t("recoveryEmail")}
+                      placeholder={t("recoveryEmail")}
+                      value={editDraft.recoveryEmail}
+                      onChange={(e) => setEditDraft((d) => ({ ...d, recoveryEmail: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void saveProfile();
+                        if (e.key === "Escape") setEditingId(null);
+                      }}
+                    />
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td>{repairer.fullName}</td>
+                  <td>{repairer.recoveryEmail ?? "-"}</td>
+                </>
+              )}
               <td>
                 <div className="role-pill-list">
                   {ROLE_OPTIONS.map((role) => (
@@ -204,6 +274,37 @@ export function ManageRepairers() {
               </td>
               <td>{repairer.isActive ? t("active") : t("inactive")}</td>
               <td>
+                {editingId === repairer.id ? (
+                  <>
+                    <button
+                      className="manage-user-action-button"
+                      title={t("save")}
+                      aria-label={t("save")}
+                      disabled={savingProfile}
+                      onClick={() => void saveProfile()}
+                    >
+                      {savingProfile ? <Spinner size={14} /> : <Check size={14} />}
+                    </button>
+                    <button
+                      className="manage-user-action-button"
+                      title={t("cancel")}
+                      aria-label={t("cancel")}
+                      disabled={savingProfile}
+                      onClick={() => setEditingId(null)}
+                    >
+                      <X size={14} />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="manage-user-action-button"
+                    title={t("editUser")}
+                    aria-label={t("editUser")}
+                    onClick={() => startEdit(repairer)}
+                  >
+                    <Pencil size={14} />
+                  </button>
+                )}
                 <button
                   className="manage-user-action-button"
                   title={busyActions.saveRoles ? t("loadingSaveRoles") : t("saveRoles")}

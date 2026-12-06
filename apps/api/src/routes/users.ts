@@ -26,6 +26,14 @@ const resetPasswordSchema = z.object({
 const setRolesSchema = z.object({
   roles: z.array(z.nativeEnum(RoleKey)).min(1),
 });
+const updateProfileSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(120).optional(),
+  // Empty string clears the recovery email.
+  recoveryEmail: z
+    .union([z.literal(""), z.string().trim().email().max(200)])
+    .nullable()
+    .optional(),
+});
 
 function isMissingForcePasswordChangeColumn(error: unknown): boolean {
   return (
@@ -168,6 +176,51 @@ usersRouter.patch("/:id/status", requireAuth, async (req: AuthenticatedRequest, 
   });
 
   res.json({ user });
+});
+
+usersRouter.patch("/:id/profile", requireAuth, async (req: AuthenticatedRequest, res) => {
+  if (!req.user || !hasPermission(req.user.roles, "users:manage")) {
+    res.status(403).json({ message: "Only authorized users can edit user profiles" });
+    return;
+  }
+
+  const parsed = updateProfileSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
+    res.status(400).json({ message: `Validation failed: ${issues.join("; ")}` });
+    return;
+  }
+
+  const data: { fullName?: string; recoveryEmail?: string | null } = {};
+  if (parsed.data.fullName !== undefined) data.fullName = parsed.data.fullName;
+  if (parsed.data.recoveryEmail !== undefined) {
+    data.recoveryEmail = parsed.data.recoveryEmail ? parsed.data.recoveryEmail : null;
+  }
+  if (!Object.keys(data).length) {
+    res.status(400).json({ message: "Nothing to update" });
+    return;
+  }
+
+  try {
+    const user = await prisma.user.update({
+      where: { id: String(req.params.id) },
+      data,
+      select: { id: true, username: true, fullName: true, recoveryEmail: true },
+    });
+    res.json({ user });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        res.status(409).json({ message: "This recovery email is already used by another user" });
+        return;
+      }
+      if (error.code === "P2025") {
+        res.status(404).json({ message: "User not found" });
+        return;
+      }
+    }
+    throw error;
+  }
 });
 
 usersRouter.post("/:id/reset-password", requireAuth, async (req: AuthenticatedRequest, res) => {
