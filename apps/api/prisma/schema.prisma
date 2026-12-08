@@ -61,6 +61,8 @@ model User {
   profilePhone     String?
   profileLocation  String?
   aboutMe          String?
+  // Which screen design this user picked ("metro" | "classic"); null = follow the café default
+  uiDesign         String?
   isActive         Boolean                    @default(true)
   createdAt        DateTime                   @default(now())
   updatedAt        DateTime                   @updatedAt

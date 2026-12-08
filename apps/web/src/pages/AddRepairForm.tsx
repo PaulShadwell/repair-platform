@@ -38,7 +38,9 @@ export function AddRepairForm() {
     printLabel,
     openRepairDetail,
     setAdminTab,
+    uiDesign,
   } = useAppContext();
+  const metro = uiDesign === "metro";
 
   const [errors, setErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -147,8 +149,114 @@ export function AddRepairForm() {
     });
   }, [newRepair, validate, createRepair, assist]);
 
+  // -- Fields of the item / repair part, arranged differently by the two screen designs --
+  const fieldArticleType = (
+    <FormField
+      label={t("articleType")}
+      required
+      error={touched.productType ? errors.productType : undefined}
+    >
+      <select
+        data-field="productType"
+        value={newRepair.productType}
+        onChange={(e) => handleChange("productType", e.target.value)}
+        onBlur={() => handleBlur("productType")}
+      >
+        <option value="">-</option>
+        {ARTICLE_TYPE_OPTIONS.map((option) => (
+          <option key={option} value={option}>
+            {t(`articleTypeOption.${option}`)}
+          </option>
+        ))}
+      </select>
+    </FormField>
+  );
+  const fieldDate = (
+    <FormField label={t("dateReceived")}>
+      <input
+        type="date"
+        value={newRepair.createdDate}
+        onChange={(e) => setNewRepair((prev) => ({ ...prev, createdDate: e.target.value }))}
+      />
+    </FormField>
+  );
+  const fieldItemName = (
+    <FormField
+      label={t("itemDescription")}
+      required
+      wide
+      error={touched.itemName ? errors.itemName : undefined}
+    >
+      <input
+        data-field="itemName"
+        value={newRepair.itemName}
+        onChange={(e) => handleChange("itemName", e.target.value)}
+        onBlur={() => {
+          handleBlur("itemName");
+          void assist.requestQuestions();
+        }}
+      />
+    </FormField>
+  );
+  const fieldTypePlate = assist.enabled && <TypePlateCapture assist={assist} />;
+  const fieldBrandModel = (
+    <div className="add-repair-grid intake-brand-row">
+      <FormField label={t("brand")}>
+        <input
+          data-field="brand"
+          value={newRepair.brand}
+          maxLength={120}
+          onChange={(e) => handleChange("brand", e.target.value)}
+        />
+      </FormField>
+      <FormField label={t("model")}>
+        <input
+          data-field="model"
+          value={newRepair.model}
+          maxLength={160}
+          onChange={(e) => handleChange("model", e.target.value)}
+        />
+      </FormField>
+    </div>
+  );
+  const fieldProblem = (
+    <FormField
+      label={t("problem")}
+      required
+      wide
+      error={touched.problemDescription ? errors.problemDescription : undefined}
+    >
+      <textarea
+        data-field="problemDescription"
+        rows={3}
+        value={newRepair.problemDescription}
+        onChange={(e) => handleChange("problemDescription", e.target.value)}
+        onBlur={() => {
+          handleBlur("problemDescription");
+          void assist.requestQuestions();
+        }}
+      />
+    </FormField>
+  );
+  const fieldAssigned = assignees.length > 0 && canAssignRepairs && (
+      <FormField label={t("assigned")}>
+        <select
+          value={newRepair.assignedToUserId}
+          onChange={(e) => setNewRepair((prev) => ({ ...prev, assignedToUserId: e.target.value }))}
+        >
+          <option value="">{t("unassigned")}</option>
+          {assignees.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.fullName}
+            </option>
+          ))}
+        </select>
+      </FormField>
+    );
+  const fieldQuestions = assist.enabled && <IntakeQuestions assist={assist} />;
+
   return (
-    <div className="admin-tab-content">
+    <div className={`admin-tab-content${metro ? " metro-intake" : ""}`}>
       <h3>{t("addRepair")}</h3>
       {lastCreatedRepair && (
         <div className="add-repair-success" role="status">
@@ -189,7 +297,7 @@ export function AddRepairForm() {
           </div>
         </div>
       )}
-      <div className="add-repair-section">
+      <div className="add-repair-section metro-section-customer">
         <h4 className="add-repair-section-title">{t("sectionCustomerDetails")}</h4>
         <div className="add-repair-grid">
           <FormField
@@ -300,105 +408,42 @@ export function AddRepairForm() {
           </div>
         )}
       </div>
-      <div className="add-repair-section">
-        <h4 className="add-repair-section-title">{t("sectionRepairDetails")}</h4>
-        <div className="add-repair-grid">
-          <FormField
-            label={t("articleType")}
-            required
-            error={touched.productType ? errors.productType : undefined}
-          >
-            <select
-              data-field="productType"
-              value={newRepair.productType}
-              onChange={(e) => handleChange("productType", e.target.value)}
-              onBlur={() => handleBlur("productType")}
-            >
-              <option value="">-</option>
-              {ARTICLE_TYPE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {t(`articleTypeOption.${option}`)}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label={t("dateReceived")}>
-            <input
-              type="date"
-              value={newRepair.createdDate}
-              onChange={(e) => setNewRepair((prev) => ({ ...prev, createdDate: e.target.value }))}
-            />
-          </FormField>
-          <FormField
-            label={t("itemDescription")}
-            required
-            wide
-            error={touched.itemName ? errors.itemName : undefined}
-          >
-            <input
-              data-field="itemName"
-              value={newRepair.itemName}
-              onChange={(e) => handleChange("itemName", e.target.value)}
-              onBlur={() => {
-                handleBlur("itemName");
-                void assist.requestQuestions();
-              }}
-            />
-          </FormField>
-          {assist.enabled && <TypePlateCapture assist={assist} />}
-          <div className="add-repair-grid intake-brand-row">
-            <FormField label={t("brand")}>
-              <input
-                data-field="brand"
-                value={newRepair.brand}
-                maxLength={120}
-                onChange={(e) => handleChange("brand", e.target.value)}
-              />
-            </FormField>
-            <FormField label={t("model")}>
-              <input
-                data-field="model"
-                value={newRepair.model}
-                maxLength={160}
-                onChange={(e) => handleChange("model", e.target.value)}
-              />
-            </FormField>
+      {metro ? (
+        <>
+          <div className="add-repair-section metro-section-product">
+            <h4 className="add-repair-section-title">{t("metroSectionProduct")}</h4>
+            <div className="add-repair-grid">
+              {fieldArticleType}
+              {fieldItemName}
+              {fieldTypePlate}
+              {fieldBrandModel}
+            </div>
           </div>
-          <FormField
-            label={t("problem")}
-            required
-            wide
-            error={touched.problemDescription ? errors.problemDescription : undefined}
-          >
-            <textarea
-              data-field="problemDescription"
-              rows={3}
-              value={newRepair.problemDescription}
-              onChange={(e) => handleChange("problemDescription", e.target.value)}
-              onBlur={() => {
-                handleBlur("problemDescription");
-                void assist.requestQuestions();
-              }}
-            />
-          </FormField>
-          {assignees.length > 0 && canAssignRepairs && (
-            <FormField label={t("assigned")}>
-              <select
-                value={newRepair.assignedToUserId}
-                onChange={(e) => setNewRepair((prev) => ({ ...prev, assignedToUserId: e.target.value }))}
-              >
-                <option value="">{t("unassigned")}</option>
-                {assignees.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.fullName}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          )}
-          {assist.enabled && <IntakeQuestions assist={assist} />}
+          <div className="add-repair-section metro-section-repair">
+            <h4 className="add-repair-section-title">{t("sectionRepairDetails")}</h4>
+            <div className="add-repair-grid">
+              {fieldDate}
+              {fieldProblem}
+              {fieldAssigned}
+              {fieldQuestions}
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="add-repair-section">
+          <h4 className="add-repair-section-title">{t("sectionRepairDetails")}</h4>
+          <div className="add-repair-grid">
+            {fieldArticleType}
+            {fieldDate}
+            {fieldItemName}
+            {fieldTypePlate}
+            {fieldBrandModel}
+            {fieldProblem}
+            {fieldAssigned}
+            {fieldQuestions}
+          </div>
         </div>
-      </div>
+      )}
       <div className="add-repair-actions">
         <button
           type="button"

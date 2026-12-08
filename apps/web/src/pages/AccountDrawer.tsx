@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { LogOut, Languages, UserCircle, Printer, Sun, Moon, Monitor } from "lucide-react";
+import { LogOut, Languages, UserCircle, Printer, Sun, Moon, Monitor, LayoutGrid, Undo2 } from "lucide-react";
 import { useAppContext } from "../context/AppContext";
 
 export function AccountDrawer() {
@@ -19,6 +19,9 @@ export function AccountDrawer() {
     i18n,
     theme,
     setTheme,
+    uiDesign,
+    canSwitchUiDesign,
+    setUiDesignPreference,
   } = useAppContext();
 
   const { t } = useTranslation();
@@ -173,6 +176,22 @@ export function AccountDrawer() {
               <Moon size={14} />
             </button>
           </div>
+          {canSwitchUiDesign && (
+            <button
+              type="button"
+              className="ui-design-switch"
+              title={uiDesign === "metro" ? t("uiDesignBackToClassic") : t("uiDesignTryNew")}
+              onClick={() =>
+                guardUnsavedChanges(() => {
+                  closeAccountMenu();
+                  void setUiDesignPreference(uiDesign === "metro" ? "classic" : "metro");
+                })
+              }
+            >
+              {uiDesign === "metro" ? <Undo2 size={14} /> : <LayoutGrid size={14} />}{" "}
+              {uiDesign === "metro" ? t("uiDesignBackToClassic") : t("uiDesignTryNew")}
+            </button>
+          )}
           <button
             type="button"
             title={t("logout")}

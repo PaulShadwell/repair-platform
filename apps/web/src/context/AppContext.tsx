@@ -71,6 +71,26 @@ export type BusyAction =
   | "changePassword"
   | "exportCsv";
 
+// "Try the new design" switch: café-level stage and the resulting design for this user.
+export type UiDesign = "classic" | "metro";
+export type UiDesignMode = "off" | "optin" | "default" | "forced";
+const UI_DESIGN_CACHE_KEY = "rp_ui_design";
+
+function readUiDesignCache(): { mode: UiDesignMode; preference: UiDesign | null } | null {
+  try {
+    const raw = localStorage.getItem(UI_DESIGN_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { mode?: string; preference?: string | null };
+    const mode = ["off", "optin", "default", "forced"].includes(parsed.mode ?? "")
+      ? (parsed.mode as UiDesignMode)
+      : "off";
+    const preference = parsed.preference === "metro" || parsed.preference === "classic" ? parsed.preference : null;
+    return { mode, preference };
+  } catch {
+    return null;
+  }
+}
+
 export type CustomerListItem = {
   id: string;
   firstName: string | null;
@@ -283,6 +303,18 @@ export type AppContextValue = {
   setMobileMenuOpen: React.Dispatch<React.SetStateAction<boolean>>;
   theme: "light" | "dark" | "system";
   setTheme: (theme: "light" | "dark" | "system") => void;
+  /** Screen design actually shown to this user. */
+  uiDesign: UiDesign;
+  /** Café-level stage of the new design (off / opt-in / default / forced). */
+  uiDesignMode: UiDesignMode;
+  /** False only between login and the first answer about which design to show. */
+  uiDesignReady: boolean;
+  /** True when this user may switch between the designs themselves. */
+  canSwitchUiDesign: boolean;
+  setUiDesignPreference: (design: UiDesign) => Promise<void>;
+  saveUiDesignMode: (mode: UiDesignMode) => Promise<void>;
+  /** Counts up each time a repair is opened; the new design uses it to show the repair screen. */
+  repairOpenSignal: number;
   adminTab: "none" | "dashboard" | "addRepair" | "addRepairer" | "manageRepairers" | "customers" | "settings" | "inventory" | "suppliers" | "help" | "feedback" | "analytics";
   setAdminTab: React.Dispatch<React.SetStateAction<"none" | "dashboard" | "addRepair" | "addRepairer" | "manageRepairers" | "customers" | "settings" | "inventory" | "suppliers" | "help" | "feedback" | "analytics">>;
   showFunctionHub: boolean;
@@ -691,6 +723,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return "system";
   });
 
+  // ---- Screen design ("try the new design" switch) ----
+  const [uiDesignMode, setUiDesignMode] = useState<UiDesignMode>(() => readUiDesignCache()?.mode ?? "off");
+  const [uiDesignPreference, setUiDesignPreferenceState] = useState<UiDesign | null>(
+    () => readUiDesignCache()?.preference ?? null,
+  );
+  const [uiDesignReady, setUiDesignReady] = useState<boolean>(() => readUiDesignCache() !== null);
+  const [repairOpenSignal, setRepairOpenSignal] = useState<number>(0);
+
   function setTheme(next: "light" | "dark" | "system") {
     setThemeState(next);
     try { localStorage.setItem("repair-platform-theme", next); } catch { /* ignore */ }
@@ -848,6 +888,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     selectedPrinterProfileId && (selectedPrinterProfile?.canGeneratePairCode ?? canManagePrinters),
   );
   const hideRepairWorkspace = showFunctionHub || adminTab !== "none";
+  const uiDesign: UiDesign =
+    uiDesignMode === "forced"
+      ? "metro"
+      : uiDesignMode === "default"
+        ? uiDesignPreference === "classic" ? "classic" : "metro"
+        : uiDesignMode === "optin"
+          ? uiDesignPreference === "metro" ? "metro" : "classic"
+          : "classic";
+  const canSwitchUiDesign = uiDesignMode === "optin" || uiDesignMode === "default";
 
   const addRepairHasUnsavedChanges =
     adminTab === "addRepair" &&
@@ -1162,11 +1211,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (repairId === selectedRepairId) {
       // On mobile, still switch to detail view even if the same repair is selected
       if (isMobile) setMobileView("detail");
+      setRepairOpenSignal((n) => n + 1);
       return;
     }
     guardUnsavedChanges(() => {
       setSelectedRepairId(repairId);
       if (isMobile) setMobileView("detail");
+      setRepairOpenSignal((n) => n + 1);
     });
   }
 
@@ -1333,6 +1384,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
       (role) => role === "ADMIN" || role === "SUPERVISOR" || role === "POS_USER",
     );
     setShowFunctionHub(hasHubRole);
+  }
+
+  function applyUiDesign(mode: UiDesignMode, preference: UiDesign | null): void {
+    setUiDesignMode(mode);
+    setUiDesignPreferenceState(preference);
+    try {
+      localStorage.setItem(UI_DESIGN_CACHE_KEY, JSON.stringify({ mode, preference }));
+    } catch { /* ignore */ }
+  }
+
+  async function loadUiDesign(): Promise<void> {
+    try {
+      const response = await api.get<{ mode: UiDesignMode; preference: UiDesign | null }>("/ui-design");
+      applyUiDesign(response.data.mode, response.data.preference);
+    } catch {
+      // Older API or a network problem: stay on the classic design
+      applyUiDesign("off", null);
+    } finally {
+      setUiDesignReady(true);
+    }
+  }
+
+  async function setUiDesignPreference(design: UiDesign): Promise<void> {
+    try {
+      const response = await api.put<{ mode: UiDesignMode; preference: UiDesign | null }>(
+        "/ui-design/preference",
+        { design },
+      );
+      applyUiDesign(response.data.mode, response.data.preference);
+      // Both designs start from their own start page
+      setAdminTab("none");
+      setShowProfilePage(false);
+      setShowFunctionHub(canUseFunctionHub);
+    } catch {
+      showToast(t("uiDesignSaveFailed"), "error");
+    }
+  }
+
+  async function saveUiDesignMode(mode: UiDesignMode): Promise<void> {
+    try {
+      const response = await api.put<{ mode: UiDesignMode; preference: UiDesign | null }>(
+        "/ui-design/mode",
+        { mode },
+      );
+      applyUiDesign(response.data.mode, response.data.preference);
+      showToast(t("uiDesignModeSaved"));
+    } catch {
+      showToast(t("uiDesignSaveFailed"), "error");
+    }
   }
 
   async function loadProfile(): Promise<void> {
@@ -2439,6 +2539,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setApiToken(token);
     if (token) {
       localStorage.setItem("rp_token", token);
+      void loadUiDesign();
       void (async () => {
         try {
           await loadMe();
@@ -2456,6 +2557,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       })();
     } else {
       localStorage.removeItem("rp_token");
+      try { localStorage.removeItem(UI_DESIGN_CACHE_KEY); } catch { /* ignore */ }
+      setUiDesignReady(false);
+      setUiDesignMode("off");
+      setUiDesignPreferenceState(null);
       setUser(null);
       setShowFunctionHub(false);
       setRepairs([]);
@@ -3106,6 +3211,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     mustChangePassword,
     currentLang,
     hideRepairWorkspace,
+    uiDesign,
+    uiDesignMode,
+    uiDesignReady,
+    canSwitchUiDesign,
+    setUiDesignPreference,
+    saveUiDesignMode,
+    repairOpenSignal,
     hasUnsavedFormChanges,
     showAdminTools,
     addRepairHasUnsavedChanges,

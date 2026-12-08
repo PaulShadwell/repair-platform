@@ -30,7 +30,7 @@ import { useRepairResearch } from "./useRepairResearch";
 // ---------------------------------------------------------------------------
 // Tab types
 // ---------------------------------------------------------------------------
-type DetailTab = "details" | "research" | "work" | "parts" | "photos" | "history";
+export type DetailTab = "details" | "research" | "work" | "parts" | "photos" | "history";
 
 // ---------------------------------------------------------------------------
 // MaterialAddRow (tightly coupled to RepairDetail)
@@ -161,7 +161,7 @@ function isValidEmail(value: string): boolean {
 // ---------------------------------------------------------------------------
 // RepairDetail
 // ---------------------------------------------------------------------------
-export function RepairDetail() {
+export function RepairDetail({ initialTab = "details" }: { initialTab?: DetailTab } = {}) {
   const {
     t,
     selectedRepair,
@@ -234,7 +234,7 @@ export function RepairDetail() {
   } = useAppContext();
 
   // -- Active tab --
-  const [activeTab, setActiveTab] = useState<DetailTab>("details");
+  const [activeTab, setActiveTab] = useState<DetailTab>(initialTab);
 
   // -- AI research briefing (tab only shown when enabled for this café) --
   const research = useRepairResearch(selectedRepair?.id);
@@ -250,7 +250,7 @@ export function RepairDetail() {
   const prevRepairIdRef = useRef<string | null>(null);
   if (selectedRepair?.id !== prevRepairIdRef.current) {
     prevRepairIdRef.current = selectedRepair?.id ?? null;
-    if (activeTab !== "details") setActiveTab("details");
+    if (activeTab !== initialTab) setActiveTab(initialTab);
     if (emailError !== null) setEmailError(null);
   }
 

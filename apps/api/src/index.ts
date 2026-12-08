@@ -21,6 +21,7 @@ import { repairMaterialsRouter } from "./routes/repairMaterials.js";
 import { feedbackRouter } from "./routes/feedback.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { phoneUploadRouter } from "./routes/phoneUpload.js";
+import { uiDesignRouter } from "./routes/uiDesign.js";
 import { ensureStoragePaths } from "./services/storage.js";
 import { failInterruptedResearch } from "./services/research.js";
 
@@ -50,6 +51,7 @@ app.use("/api/repairs/:repairId/materials", repairMaterialsRouter);
 app.use("/api/feedback", feedbackRouter);
 app.use("/api/analytics", analyticsRouter);
 app.use("/api/phone-upload", phoneUploadRouter);
+app.use("/api/ui-design", uiDesignRouter);
 app.use(errorHandler);
 
 async function ensureBootstrapData(): Promise<void> {

@@ -27,6 +27,8 @@ import UserGuide from "./UserGuide";
 import { FeedbackBoard } from "./pages/FeedbackBoard";
 import { AnalyticsDashboard } from "./pages/AnalyticsDashboard";
 import { MobileNav } from "./components/MobileNav";
+import { Spinner } from "./components/Spinner";
+import { MetroApp } from "./metro/MetroApp";
 
 function AppInner() {
   const { t } = useTranslation();
@@ -58,6 +60,8 @@ function AppInner() {
     canCreateRepair,
     canManageUsers,
     isMobile,
+    uiDesign,
+    uiDesignReady,
   } = ctx;
 
   // ---- Unauthenticated: login screen ----
@@ -70,63 +74,9 @@ function AppInner() {
     return <ForcePasswordChange />;
   }
 
-  // ---- Main authenticated layout ----
-  return (
-    <main
-      className="container"
-      style={{ "--left-pane-width": `${leftPaneWidth}px` } as CSSProperties}
-      id="main-content"
-    >
-      <SkipToContent />
-      <Header />
-
-      {/* Toast notification */}
-      <Toast
-        message={message}
-        type={messageType}
-        onDismiss={() => showToast("", "success")}
-      />
-
-      {/* Profile page */}
-      {showProfilePage && <ProfilePage />}
-
-      {/* Admin tabs container */}
-      {adminTab !== "none" && (!showFunctionHub || !canUseFunctionHub) && (
-        <section className="card admin-tabs-container" aria-label={t("adminSection")}>
-          {adminTab === "dashboard" && isAdmin && <Dashboard />}
-          {adminTab === "addRepair" && canCreateRepair && <AddRepairForm />}
-          {(adminTab === "addRepairer" || adminTab === "manageRepairers") && canManageUsers && (
-            <ManageRepairers />
-          )}
-          {adminTab === "customers" && canCreateRepair && <CustomersTab />}
-          {adminTab === "settings" && <SettingsTab />}
-          {adminTab === "inventory" && <InventoryTab />}
-          {adminTab === "suppliers" && <SuppliersTab />}
-          {adminTab === "help" && <UserGuide onClose={() => ctx.setAdminTab("none")} />}
-          {adminTab === "feedback" && <FeedbackBoard />}
-          {adminTab === "analytics" && (isAdmin || ctx.user?.roles.includes("SUPERVISOR")) && <AnalyticsDashboard />}
-        </section>
-      )}
-
-      {/* Function hub (landing page) */}
-      {showFunctionHub && <FunctionHub />}
-
-      {/* Repair workspace (list + detail) */}
-      {!hideRepairWorkspace && (
-        <section className="grid" aria-label={t("repairWorkspace")}>
-          <RepairList />
-          <div
-            className={`grid-resizer ${isResizing ? "active" : ""}`}
-            onMouseDown={startResizing}
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize repair list panel"
-            tabIndex={0}
-          />
-          <RepairDetail />
-        </section>
-      )}
-
+  // ---- Dialogs shared by both screen designs ----
+  const dialogs = (
+    <>
       {/* CSV Export Modal */}
       <Modal
         open={showCsvExportDialog}
@@ -214,6 +164,81 @@ function AppInner() {
       >
         <p>{t("unsavedChangesMessage")}</p>
       </Modal>
+    </>
+  );
+
+  // ---- Which design to show is not known yet (just after login) ----
+  if (!uiDesignReady) {
+    return (
+      <main className="container" id="main-content" aria-busy="true">
+        <Spinner size={24} />
+      </main>
+    );
+  }
+
+  // ---- New design (tiles), switchable per user ----
+  if (uiDesign === "metro") {
+    return <MetroApp dialogs={dialogs} />;
+  }
+
+  // ---- Main authenticated layout ----
+  return (
+    <main
+      className="container"
+      style={{ "--left-pane-width": `${leftPaneWidth}px` } as CSSProperties}
+      id="main-content"
+    >
+      <SkipToContent />
+      <Header />
+
+      {/* Toast notification */}
+      <Toast
+        message={message}
+        type={messageType}
+        onDismiss={() => showToast("", "success")}
+      />
+
+      {/* Profile page */}
+      {showProfilePage && <ProfilePage />}
+
+      {/* Admin tabs container */}
+      {adminTab !== "none" && (!showFunctionHub || !canUseFunctionHub) && (
+        <section className="card admin-tabs-container" aria-label={t("adminSection")}>
+          {adminTab === "dashboard" && isAdmin && <Dashboard />}
+          {adminTab === "addRepair" && canCreateRepair && <AddRepairForm />}
+          {(adminTab === "addRepairer" || adminTab === "manageRepairers") && canManageUsers && (
+            <ManageRepairers />
+          )}
+          {adminTab === "customers" && canCreateRepair && <CustomersTab />}
+          {adminTab === "settings" && <SettingsTab />}
+          {adminTab === "inventory" && <InventoryTab />}
+          {adminTab === "suppliers" && <SuppliersTab />}
+          {adminTab === "help" && <UserGuide onClose={() => ctx.setAdminTab("none")} />}
+          {adminTab === "feedback" && <FeedbackBoard />}
+          {adminTab === "analytics" && (isAdmin || ctx.user?.roles.includes("SUPERVISOR")) && <AnalyticsDashboard />}
+        </section>
+      )}
+
+      {/* Function hub (landing page) */}
+      {showFunctionHub && <FunctionHub />}
+
+      {/* Repair workspace (list + detail) */}
+      {!hideRepairWorkspace && (
+        <section className="grid" aria-label={t("repairWorkspace")}>
+          <RepairList />
+          <div
+            className={`grid-resizer ${isResizing ? "active" : ""}`}
+            onMouseDown={startResizing}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize repair list panel"
+            tabIndex={0}
+          />
+          <RepairDetail />
+        </section>
+      )}
+
+      {dialogs}
 
       {isMobile && <MobileNav />}
     </main>

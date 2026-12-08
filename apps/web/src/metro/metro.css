@@ -1,0 +1,1159 @@
+/* ==========================================================================
+   New design ("Kachel" / tile layout, after Sven's Metro variant).
+   Everything is scoped under .metro so the classic design is untouched.
+   Rules: square corners, saturated tile colours with white text (contrast
+   >= 4.5:1), touch targets of at least 44 px, icon + colour per function.
+   ========================================================================== */
+
+.metro {
+  --m-bg: #f3f4f6;
+  --m-fg: #111827;
+  --m-muted: #4b5563;
+  --m-surface: #ffffff;
+  --m-line: #9ca3af;
+  --m-tile2: #374151;
+  --m-focus: #0050ef;
+
+  --m-blue: #0050ef;
+  --m-green: #00802b;
+  --m-teal: #00706e;
+  --m-orange: #c2410c;
+  --m-magenta: #b4005f;
+  --m-indigo: #3b2a8c;
+  --m-crimson: #a20025;
+  --m-brown: #7a4a12;
+  --m-violet: #6b4e8a;
+
+  min-height: 100vh;
+  background: var(--m-bg);
+  color: var(--m-fg);
+  font-family: "Segoe UI", "Open Sans", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+
+[data-theme="dark"] .metro {
+  --m-bg: #1b1b1f;
+  --m-fg: #ffffff;
+  --m-muted: #b4b4bc;
+  --m-surface: #2a2a31;
+  --m-line: #5a5a66;
+  --m-tile2: #34343c;
+  --m-focus: #ffd400;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .metro {
+    --m-bg: #1b1b1f;
+    --m-fg: #ffffff;
+    --m-muted: #b4b4bc;
+    --m-surface: #2a2a31;
+    --m-line: #5a5a66;
+    --m-tile2: #34343c;
+    --m-focus: #ffd400;
+  }
+}
+
+.metro-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 40px 48px;
+}
+
+.metro :focus-visible {
+  outline: 3px solid var(--m-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Header ------------------------------------------------------------ */
+.metro-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.metro .metro-brand,
+.metro .metro-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-fg);
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+}
+
+.metro-brand img {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex: none;
+}
+
+.metro-brand span {
+  font-size: 24px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metro-user-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.metro-user-meta small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--m-muted);
+}
+
+.metro-user-avatar {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--m-violet);
+  color: #fff;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.metro-user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ---- Title bar with back / home ------------------------------------------ */
+.metro-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.metro .metro-round {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--m-fg);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--m-fg);
+}
+
+.metro .metro-round:hover {
+  background: var(--m-fg);
+  color: var(--m-bg);
+}
+
+.metro-title {
+  margin: 0;
+  font-size: clamp(26px, 4.6vw, 52px);
+  font-weight: 300;
+  letter-spacing: -0.5px;
+  line-height: 1.1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metro-title strong {
+  font-weight: 600;
+}
+
+.metro-title-start {
+  margin: 8px 0 24px;
+}
+
+.metro-subtitle {
+  margin: 32px 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.metro-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.metro-status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* ---- Tiles ----------------------------------------------------------------- */
+.metro .t-blue { background: var(--m-blue); }
+.metro .t-green { background: var(--m-green); }
+.metro .t-teal { background: var(--m-teal); }
+.metro .t-orange { background: var(--m-orange); }
+.metro .t-magenta { background: var(--m-magenta); }
+.metro .t-indigo { background: var(--m-indigo); }
+.metro .t-crimson { background: var(--m-crimson); }
+.metro .t-brown { background: var(--m-brown); }
+.metro .t-violet { background: var(--m-violet); }
+
+.metro-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metro .metro-tile {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 0;
+  border-radius: 0;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+}
+
+.metro button.metro-tile,
+.metro button.metro-tile-mini,
+.metro button.metro-more-tile,
+.metro button.metro-result {
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.metro button.metro-tile:hover,
+.metro button.metro-tile-mini:hover,
+.metro button.metro-more-tile:hover,
+.metro button.metro-result:hover {
+  filter: brightness(1.12);
+}
+
+.metro button.metro-tile:active,
+.metro button.metro-tile-mini:active,
+.metro button.metro-more-tile:active,
+.metro button.metro-result:active {
+  transform: scale(0.97);
+}
+
+.metro-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+
+.metro-tile-label {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.metro-tile-note {
+  font-size: 13px;
+}
+
+.metro-tile-count {
+  font-size: 40px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.metro-tile-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.metro-tile-strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.metro-badge {
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.2);
+  padding: 4px 8px;
+  text-align: right;
+}
+
+.metro-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metro-clamp-1,
+.metro-clamp-2,
+.metro-clamp-3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.metro-clamp-1 { -webkit-line-clamp: 1; }
+.metro-clamp-2 { -webkit-line-clamp: 2; }
+.metro-clamp-3 { -webkit-line-clamp: 3; }
+
+/* Search tile on the start page */
+.metro-tile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+
+.metro-search-row {
+  display: flex;
+  width: 100%;
+}
+
+.metro .metro-search-row input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+  font-size: 16px;
+}
+
+.metro .metro-search-row button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #111827;
+  color: #fff;
+}
+
+.metro-tile-search .metro-search-row button {
+  display: none; /* desktop: Enter starts the search; the button appears on phones */
+}
+
+.metro .metro-tile-search {
+  gap: 6px;
+}
+
+.metro-tile-search .metro-tile-label {
+  font-size: 16px;
+}
+
+/* 2 x 2 group (administration) */
+.metro-tile-group {
+  aspect-ratio: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  min-width: 0;
+}
+
+.metro .metro-tile-mini {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Secondary functions: wide, lower tiles */
+.metro-more {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.metro .metro-more-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--m-tile2);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.metro .metro-more-tile svg {
+  flex: none;
+}
+
+.metro-more-count {
+  margin-left: auto;
+  padding: 2px 8px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 14px;
+}
+
+.metro .metro-more-tile.metro-notified {
+  background: var(--m-magenta);
+}
+
+.metro .metro-more-tile.metro-notified.on {
+  background: var(--m-green);
+}
+
+.metro-more-detail {
+  margin-top: 12px;
+}
+
+.metro-trial-note {
+  margin: 28px 0 0;
+  font-size: 14px;
+  color: var(--m-muted);
+}
+
+.metro .metro-link {
+  margin: 0;
+  padding: 12px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--m-fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.metro-hint {
+  margin: -8px 0 16px;
+  font-size: 15px;
+  color: var(--m-muted);
+}
+
+/* ---- Hit list ----------------------------------------------------------- */
+.metro-search-wide {
+  max-width: 720px;
+  margin: 0 0 16px;
+  border: 2px solid var(--m-line);
+}
+
+.metro .metro-search-wide input {
+  height: 52px;
+  padding: 0 16px;
+}
+
+.metro .metro-search-wide button {
+  width: 52px;
+  height: 52px;
+  background: var(--m-blue);
+}
+
+.metro .metro-search-wide button.metro-search-clear {
+  background: #fff;
+  color: #111827;
+}
+
+.metro-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.metro .metro-chip {
+  --st: var(--m-fg);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 16px;
+  border: 2px solid var(--st);
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-fg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.metro-chip-swatch {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: var(--st);
+}
+
+.metro .metro-chip.on {
+  background: var(--st);
+  color: #fff;
+}
+
+.metro .metro-chip.on .metro-chip-swatch {
+  display: none;
+}
+
+.metro .metro-chip-all.on {
+  color: var(--m-bg);
+}
+
+.metro-list-heading {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.metro-results {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metro-results.is-loading {
+  opacity: 0.55;
+}
+
+.metro .metro-result {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--st);
+  color: #fff;
+  font: inherit;
+  text-align: left;
+}
+
+.metro-result-num {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  font-size: 30px;
+  font-weight: 300;
+  line-height: 1;
+}
+
+.metro-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.metro-result-item {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.metro-result-status {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.metro-result-rep {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.metro-empty {
+  border: 2px dashed var(--m-muted);
+  padding: 40px 16px;
+  text-align: center;
+  font-size: 16px;
+  color: var(--m-muted);
+}
+
+.metro .pagination {
+  margin-top: 20px;
+  font-size: 16px;
+}
+
+.metro .pagination button {
+  min-height: 48px;
+  min-width: 96px;
+  margin: 0;
+  border: 2px solid var(--m-fg);
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-fg);
+  font-weight: 600;
+}
+
+/* ---- Repair landing page -------------------------------------------------- */
+.metro-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.metro-detail-grid .metro-tile {
+  padding: 20px;
+}
+
+.metro-detail-grid .metro-tile-label {
+  font-size: 20px;
+}
+
+.metro-label-sample {
+  display: flex;
+  flex-direction: column;
+  max-width: 60%;
+  min-width: 0;
+  padding: 6px 10px;
+  background: #fff;
+  color: #111827;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.metro-label-sample b {
+  font-size: 18px;
+}
+
+.metro-print-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.metro-print-row {
+  display: flex;
+  gap: 6px;
+}
+
+.metro .metro-btn-solid,
+.metro .metro-btn-outline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+.metro .metro-btn-solid {
+  width: 100%;
+  border: 0;
+  background: #fff;
+  color: var(--m-indigo);
+  font-size: 14px;
+}
+
+.metro .metro-btn-outline {
+  flex: 1;
+  border: 2px solid #fff;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+}
+
+.metro-panel {
+  margin-top: 12px;
+  padding: 16px 20px;
+  background: var(--m-surface);
+}
+
+.metro-panel h2 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--m-muted);
+}
+
+.metro-panel p {
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.metro-panel-translation,
+.metro-panel small {
+  color: var(--m-muted);
+}
+
+.metro-panel small {
+  font-size: 13px;
+}
+
+/* ---- Existing pages shown inside the new frame ----------------------------- */
+.metro-classic {
+  font-family: inherit;
+}
+
+.metro-classic .card {
+  border-radius: 0;
+}
+
+.metro-classic .admin-tabs-container.metro-bare {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.metro-classic input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+.metro-classic select {
+  min-height: 48px;
+  padding: 0 12px;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 0;
+  font-size: 16px;
+}
+
+.metro-classic textarea {
+  padding: 10px 12px;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.metro-classic input[type="checkbox"],
+.metro-classic input[type="radio"] {
+  width: 22px;
+  height: 22px;
+}
+
+.metro-classic button {
+  min-height: 44px;
+  border-radius: 0;
+  font-size: 15px;
+}
+
+.metro-classic .admin-tab-content {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* the repair detail is always visible here, also on phones; the classic design moves
+   assign / print / delete into its bottom bar there, which the new design does not have */
+.metro .metro-classic .mobile-hidden {
+  display: block;
+}
+
+.metro .metro-classic .detail-header-actions {
+  display: flex;
+}
+
+/* ---- Intake form: Kunde / Produkt / Reparatur ----------------------------- */
+.metro-intake {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.metro-intake > h3 {
+  display: none;
+}
+
+.metro-intake > .add-repair-success,
+.metro-intake > .add-repair-actions {
+  grid-column: 1 / -1;
+}
+
+.metro-intake .add-repair-section {
+  margin: 0;
+  background: var(--m-surface);
+  min-width: 0;
+}
+
+.metro-intake .add-repair-section-title {
+  margin: 0;
+  padding: 14px 20px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.metro-intake .metro-section-customer .add-repair-section-title { background: var(--m-green); }
+.metro-intake .metro-section-product .add-repair-section-title { background: var(--m-teal); }
+.metro-intake .metro-section-repair .add-repair-section-title { background: var(--m-orange); }
+
+.metro-intake .add-repair-section > .add-repair-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  margin: 0;
+  padding: 20px;
+}
+
+.metro-intake .add-repair-grid > .add-repair-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-column: 1 / -1;
+  gap: 14px 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.metro-intake .add-repair-grid label,
+.metro-intake .form-field-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.metro-intake .add-repair-grid > .wide,
+.metro-intake .add-repair-grid > .intake-assist-block,
+.metro-intake .add-repair-grid > .add-repair-clear-link,
+.metro-intake .metro-section-product > .add-repair-grid > .form-field,
+.metro-intake .metro-section-repair > .add-repair-grid > .form-field,
+.metro-intake .metro-section-repair > .add-repair-grid > label {
+  grid-column: 1 / -1;
+}
+
+.metro-intake .add-repair-grid textarea {
+  min-height: 9rem;
+}
+
+.metro-intake .add-repair-history {
+  margin: 0 20px 20px;
+}
+
+.metro-intake .type-plate-btn {
+  min-height: 52px;
+  border: 0;
+  background: var(--m-teal);
+  color: #fff;
+  font-weight: 600;
+}
+
+.metro-intake > .add-repair-actions {
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.metro-intake > .add-repair-actions .add-repair-submit {
+  min-height: 56px;
+  padding: 0 24px;
+  border: 2px solid var(--m-fg);
+  background: transparent;
+  color: var(--m-fg);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.metro-intake > .add-repair-actions .add-repair-submit.btn-primary {
+  border-color: var(--m-indigo);
+  background: var(--m-indigo);
+  color: #fff;
+  font-size: 17px;
+}
+
+.metro-intake > .add-repair-actions .add-repair-clear {
+  margin-left: auto;
+}
+
+/* ---- Tablet --------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .metro-results {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  /* two tiles per row; no fixed square so both tiles of a row take the height of the taller one */
+  .metro-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metro-detail-grid .metro-tile {
+    aspect-ratio: auto;
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 960px) {
+  .metro-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .metro-intake {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .metro-results {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---- Phone ---------------------------------------------------------------- */
+@media (max-width: 560px) {
+  .metro-inner {
+    padding: 16px 16px 32px;
+  }
+
+  .metro-header {
+    margin-bottom: 12px;
+  }
+
+  .metro-brand img {
+    width: 44px;
+    height: 44px;
+  }
+
+  .metro-brand span {
+    font-size: 18px;
+  }
+
+  .metro-user-meta {
+    display: none;
+  }
+
+  .metro-user-avatar {
+    width: 44px;
+    height: 44px;
+  }
+
+  .metro-titlebar {
+    gap: 8px 10px;
+    margin-bottom: 16px;
+  }
+
+  .metro .metro-round {
+    width: 44px;
+    height: 44px;
+  }
+
+  .metro-title-start {
+    margin: 4px 0 16px;
+    font-size: 40px;
+  }
+
+  .metro-status {
+    min-height: 36px;
+    font-size: 15px;
+  }
+
+  .metro-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metro .metro-tile {
+    padding: 14px;
+  }
+
+  .metro-tile-label {
+    font-size: 16px;
+  }
+
+  .metro .metro-tile > svg,
+  .metro .metro-tile-top > svg {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* the search tile becomes a full-width bar with a search button */
+  .metro .metro-tile-search {
+    grid-column: 1 / -1;
+    aspect-ratio: auto;
+  }
+
+  .metro-tile-search .metro-search-row button {
+    display: flex;
+  }
+
+  .metro .metro-tile-search .metro-search-row input,
+  .metro .metro-tile-search .metro-search-row button {
+    height: 48px;
+  }
+
+  .metro .metro-tile-search .metro-search-row button {
+    width: 48px;
+  }
+
+  .metro-tile-mini svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .metro-more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metro .metro-more-tile {
+    padding: 0 12px;
+    font-size: 15px;
+  }
+
+  .metro-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .metro .metro-chip {
+    min-height: 48px;
+    padding: 0 12px;
+  }
+
+  /* results become rows: coloured number block on the left */
+  .metro-results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .metro .metro-result {
+    aspect-ratio: auto;
+    flex-direction: row;
+    gap: 0;
+    min-height: 84px;
+    padding: 0;
+    background: var(--m-surface);
+    color: var(--m-fg);
+  }
+
+  .metro-result-num {
+    width: 84px;
+    flex: none;
+    flex-direction: column;
+    padding: 8px 10px;
+    background: var(--st);
+    color: #fff;
+    font-size: 22px;
+  }
+
+  .metro-result-num svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .metro-result-body {
+    flex: 1;
+    justify-content: center;
+    gap: 4px;
+    padding: 10px 12px;
+  }
+
+  .metro-result-item {
+    -webkit-line-clamp: 2;
+  }
+
+  .metro-result-status {
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--m-muted);
+  }
+
+  .metro-result-rep {
+    color: var(--m-muted);
+  }
+
+  .metro-detail-grid .metro-tile {
+    min-height: calc((100vw - 44px) / 2);
+    padding: 14px;
+  }
+
+  .metro-detail-grid .metro-tile-label {
+    font-size: 17px;
+  }
+
+  .metro-tile-lines {
+    font-size: 13px;
+  }
+
+  .metro-label-sample {
+    display: none;
+  }
+
+  .metro-print-row {
+    flex-direction: column;
+  }
+
+  .metro-intake .add-repair-section > .add-repair-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+  }
+
+  .metro-intake .add-repair-grid > .add-repair-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .metro-intake .add-repair-grid > * {
+    grid-column: 1 / -1;
+  }
+
+  .metro-intake > .add-repair-actions .add-repair-submit {
+    flex: 1 1 100%;
+  }
+
+  .metro-intake > .add-repair-actions .add-repair-clear {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+}

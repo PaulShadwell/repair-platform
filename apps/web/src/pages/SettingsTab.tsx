@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useAppContext, DEFAULT_LOGO_SRC, WEBUSB_PRINTER_ID } from "../context/AppContext";
+import { useAppContext, DEFAULT_LOGO_SRC, WEBUSB_PRINTER_ID, type UiDesignMode } from "../context/AppContext";
 
 export function SettingsTab() {
   const { t } = useTranslation();
@@ -29,6 +29,8 @@ export function SettingsTab() {
     webUsbSupported,
     usbPrinterName,
     connectUsbPrinter,
+    uiDesignMode,
+    saveUiDesignMode,
   } = useAppContext();
 
   const usbSelected = selectedPrinterProfileId === WEBUSB_PRINTER_ID;
@@ -81,6 +83,26 @@ export function SettingsTab() {
               </button>
             )}
           </div>
+        </div>
+      )}
+      {isAdmin && (
+        <div className="add-repair-section">
+          <h4 className="add-repair-section-title">{t("uiDesignSection")}</h4>
+          <div className="profile-grid">
+            <label>
+              {t("uiDesignModeLabel")}
+              <select
+                value={uiDesignMode}
+                onChange={(e) => void saveUiDesignMode(e.target.value as UiDesignMode)}
+              >
+                <option value="off">{t("uiDesignModeOff")}</option>
+                <option value="optin">{t("uiDesignModeOptin")}</option>
+                <option value="default">{t("uiDesignModeDefault")}</option>
+                <option value="forced">{t("uiDesignModeForced")}</option>
+              </select>
+            </label>
+          </div>
+          <p className="field-help">{t("uiDesignModeHelp")}</p>
         </div>
       )}
       <h4 className="add-repair-section-title">{t("printerSection")}</h4>
