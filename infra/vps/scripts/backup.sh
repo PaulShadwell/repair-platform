@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Nightly backup of every tenant: pg_dump (custom format) + tar of photos/print spool.
 # Keeps 14 days locally in /srv/backups; optionally syncs to remote storage with rclone
-# (e.g. Infomaniak Swiss Backup / kDrive / S3) when RCLONE_REMOTE is set.
+# (e.g. Infomaniak Swiss Backup / kDrive / S3) when RCLONE_REMOTE is set, normally in
+# /etc/default/repair-backup (see README, "Off-site backups").
 # Cron: 30 3 * * * /srv/repair-platform/infra/vps/scripts/backup.sh >> /var/log/repair-backup.log 2>&1
 #
 # A problem with one tenant does not stop the others; the script then exits with status 1 and
@@ -10,6 +11,9 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 . "$HERE/scripts/lib.sh"
+# Optional server-wide settings (RCLONE_REMOTE, KEEP_DAYS, BACKUP_DIR), so cron needs no environment.
+# shellcheck disable=SC1091
+[ -f /etc/default/repair-backup ] && . /etc/default/repair-backup
 DEST="${BACKUP_DIR:-/srv/backups}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 STAMP="$(date +%Y%m%d-%H%M)"

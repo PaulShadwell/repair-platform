@@ -70,8 +70,8 @@ scripts/new-tenant.sh seuzach seuzach.rctrepairs.ch
 scripts/deploy.sh seuzach
 scripts/seed-admin.sh seuzach
 
-# nightly backups
-echo '30 3 * * * /srv/repair-platform/infra/vps/scripts/backup.sh >> /var/log/repair-backup.log 2>&1' | crontab -
+# nightly backups: server-setup.sh installs cron and schedules backup.sh at 03:30 (root's crontab)
+sudo crontab -l                      # should list the backup.sh line
 ```
 
 ## Migrating the existing Turbenthal data from the k3s cluster
@@ -104,8 +104,9 @@ Pin `IMAGE_TAG=<short-sha>` in a tenant env file to hold a café on a known vers
 
 ## Operations notes
 
-- **Backups**: `/srv/backups`, 14 days retained. Set `RCLONE_REMOTE` (e.g. an Infomaniak Swiss Backup
-  or kDrive remote) in the cron environment for off-site copies — VPS Lite has no included backups.
+- **Backups**: nightly at 03:30 into `/srv/backups`, 14 days retained, log in `/var/log/repair-backup.log`
+  (ends with `backup finished`, or `backup finished WITH ERRORS: <tenant>`). VPS Lite has no included
+  backups, so set up the off-site copy below.
 - **OS patches**: unattended-upgrades is enabled; reboot monthly. Containers restart automatically.
 - **Image updates**: `deploy-all.sh` is the only way images change; nothing auto-pulls.
 - **Logs**: `COMPOSE_PROJECT_NAME=turbenthal docker compose -f tenant/docker-compose.yml --env-file tenants/turbenthal.env logs -f api`
@@ -115,3 +116,32 @@ Pin `IMAGE_TAG=<short-sha>` in a tenant env file to hold a café on a known vers
   Check it reached the container with `... exec api printenv ANTHROPIC_API_KEY | cut -c1-12`; API errors show
   in the api logs as `[translation] ...` lines.
 - **Branding per café**: logo and app name are stored in each tenant's database (`SiteSetting`), set via the Settings tab.
+
+## Off-site backups
+
+`backup.sh` copies `/srv/backups` to a remote with rclone after each run when `RCLONE_REMOTE` is set.
+It uses `rclone sync`, so the remote mirrors the local folder, including the 14-day clean-up.
+
+1. Create the storage: an Infomaniak **Swiss Backup** space with one device of type *Server*
+   (Infomaniak then e-mails a ready-made rclone config), or any other rclone target (kDrive via WebDAV, S3 ...).
+2. Put the config where root's rclone finds it and protect it:
+
+   ```bash
+   sudo mkdir -p /root/.config/rclone
+   sudo nano /root/.config/rclone/rclone.conf     # paste the config, fill in the password
+   sudo chmod 600 /root/.config/rclone/rclone.conf
+   sudo rclone lsd <remote-name>:                 # must list without an error
+   ```
+3. Tell the backup script to use it, then test:
+
+   ```bash
+   echo 'RCLONE_REMOTE=<remote-name>:repair-backups' | sudo tee /etc/default/repair-backup
+   sudo infra/vps/scripts/backup.sh
+   sudo rclone ls <remote-name>:repair-backups    # the same files as in /srv/backups
+   ```
+
+The dumps contain customer names and phone numbers. To store them encrypted, add an rclone `crypt`
+remote on top of the storage remote and point `RCLONE_REMOTE` at the crypt remote; keep its password
+somewhere other than this server, or the backups cannot be read after a total loss.
+
+Restore from off-site: `rclone copy <remote-name>:repair-backups /srv/backups`, then `scripts/restore.sh`.

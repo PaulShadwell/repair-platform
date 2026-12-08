@@ -4,7 +4,10 @@
 set -euo pipefail
 
 apt-get update
-apt-get install -y ca-certificates curl git ufw unattended-upgrades fail2ban
+# cron is not part of the minimal Debian 13 image; without it the nightly backup never runs.
+# rclone is only used when an off-site backup target is configured (see README, "Off-site backups").
+apt-get install -y ca-certificates curl git ufw unattended-upgrades fail2ban cron rclone
+systemctl enable --now cron
 
 # Docker Engine + Compose v2 (official repo)
 if ! command -v docker >/dev/null 2>&1; then
@@ -34,6 +37,11 @@ if [ ! -d /srv/repair-platform ]; then
 fi
 mkdir -p /srv/backups
 
+# Nightly backup at 03:30 (root's crontab). Safe to run again: an existing backup.sh line is replaced.
+CRON_LINE='30 3 * * * /srv/repair-platform/infra/vps/scripts/backup.sh >> /var/log/repair-backup.log 2>&1'
+OTHER_JOBS="$({ crontab -l 2>/dev/null || true; } | { grep -vF 'infra/vps/scripts/backup.sh' || true; })"
+{ [ -z "$OTHER_JOBS" ] || printf '%s\n' "$OTHER_JOBS"; echo "$CRON_LINE"; } | crontab -
+
 cat <<'MSG'
 
 Server ready. Next (DNS A records must already point at this server):
@@ -43,5 +51,6 @@ Server ready. Next (DNS A records must already point at this server):
   4. scripts/new-tenant.sh turbenthal turbenthal.rctrepairs.ch
   5. scripts/deploy.sh turbenthal
   6. scripts/seed-admin.sh turbenthal
-  7. crontab: 30 3 * * * /srv/repair-platform/infra/vps/scripts/backup.sh >> /var/log/repair-backup.log 2>&1
+The nightly backup (03:30, /srv/backups, log in /var/log/repair-backup.log) is already scheduled.
+For copies off this server see "Off-site backups" in infra/vps/README.md.
 MSG
