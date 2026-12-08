@@ -10,8 +10,8 @@ NAME="${1:?tenant}"; DUMP="${2:?db dump}"; STORE="${3:-}"
 ENV_FILE="$HERE/tenants/$NAME.env"
 export COMPOSE_PROJECT_NAME="$NAME"
 dc() { docker compose -f "$HERE/tenant/docker-compose.yml" --env-file "$ENV_FILE" "$@"; }
-set -a; . "$ENV_FILE"; set +a
-PGU="${POSTGRES_USER:-postgres}"; PGDB="${POSTGRES_DB:-repair_platform}"
+. "$HERE/scripts/lib.sh"
+PGU="$(env_get "$ENV_FILE" POSTGRES_USER postgres)"; PGDB="$(env_get "$ENV_FILE" POSTGRES_DB repair_platform)"
 
 echo "Stopping api/web for $NAME ..."
 dc stop api web

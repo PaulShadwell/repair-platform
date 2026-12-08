@@ -5,6 +5,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
+. "$HERE/scripts/lib.sh"
 NAME="${1:?tenant name}"
 MODE="${2:-}"
 ENV_FILE="$HERE/tenants/$NAME.env"
@@ -15,11 +16,12 @@ dc() { docker compose -f "$HERE/tenant/docker-compose.yml" --env-file "$ENV_FILE
 
 if [ "$MODE" = "--build" ]; then
   # Local build: tag as the names the compose file expects.
-  set -a; . "$ENV_FILE"; set +a
-  TAG="${IMAGE_TAG:-latest}"
-  docker build -f "$REPO/Dockerfile.api" -t "${IMAGE_API:-ghcr.io/paulshadwell/repair-platform/api}:$TAG" "$REPO"
+  # (values are read with env_get, not by sourcing the env file: see scripts/lib.sh)
+  TAG="$(env_get "$ENV_FILE" IMAGE_TAG latest)"
+  docker build -f "$REPO/Dockerfile.api" \
+    -t "$(env_get "$ENV_FILE" IMAGE_API ghcr.io/paulshadwell/repair-platform/api):$TAG" "$REPO"
   docker build -f "$REPO/Dockerfile.web" --build-arg VITE_API_BASE_URL=/api \
-    -t "${IMAGE_WEB:-ghcr.io/paulshadwell/repair-platform/web}:$TAG" "$REPO"
+    -t "$(env_get "$ENV_FILE" IMAGE_WEB ghcr.io/paulshadwell/repair-platform/web):$TAG" "$REPO"
 else
   dc pull api web migrate
 fi
