@@ -25,7 +25,12 @@ export function ManageRepairers() {
     setAdminTab,
     loadRepairers,
     showToast,
+    isAdmin,
   } = useAppContext();
+
+  // Only admins may grant the ADMIN role or touch an admin (break-glass) account; the API enforces this too
+  const isLocked = (target: { roles: UserRoleKey[] }) => !isAdmin && target.roles.includes("ADMIN");
+  const grantableRoles = isAdmin ? ROLE_OPTIONS : ROLE_OPTIONS.filter((role) => role !== "ADMIN");
 
   // Inline editing of a user's name and recovery email (admin).
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -177,7 +182,7 @@ export function ManageRepairers() {
               value={newRepairer.role}
               onChange={(e) => setNewRepairer((prev) => ({ ...prev, role: e.target.value as UserRoleKey }))}
             >
-              {ROLE_OPTIONS.map((role) => (
+              {grantableRoles.map((role) => (
                 <option key={role} value={role}>
                   {role}
                 </option>
@@ -265,6 +270,7 @@ export function ManageRepairers() {
                       <input
                         type="checkbox"
                         checked={(roleDrafts[repairer.id] ?? repairer.roles).includes(role)}
+                        disabled={!isAdmin && (role === "ADMIN" || isLocked(repairer))}
                         onChange={() => toggleDraftRole(repairer.id, role)}
                       />
                       {role}
@@ -274,6 +280,7 @@ export function ManageRepairers() {
               </td>
               <td>{repairer.isActive ? t("active") : t("inactive")}</td>
               <td>
+                {isLocked(repairer) ? null : (<>
                 {editingId === repairer.id ? (
                   <>
                     <button
@@ -340,6 +347,7 @@ export function ManageRepairers() {
                     <Trash2 size={14} />
                   </button>
                 )}
+                </>)}
               </td>
             </tr>
           ))}

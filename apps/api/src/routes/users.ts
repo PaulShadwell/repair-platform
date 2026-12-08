@@ -1,10 +1,10 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import bcrypt from "bcryptjs";
 import prismaClientPackage, { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../prisma.js";
 import { requireAuth } from "../middleware/auth.js";
-import { hasPermission } from "../services/rbac.js";
+import { hasPermission, isAdmin } from "../services/rbac.js";
 import type { AuthenticatedRequest } from "../types.js";
 
 const { RoleKey } = prismaClientPackage;
@@ -44,6 +44,23 @@ function isMissingForcePasswordChangeColumn(error: unknown): boolean {
   );
 }
 
+// The admin account is the break-glass account: only an admin may change, reset, deactivate or delete it.
+// Sends the 403 itself and returns true when a non-admin targets an admin account.
+async function blockedFromAdminAccount(
+  req: AuthenticatedRequest,
+  res: Response,
+  targetUserId: string,
+): Promise<boolean> {
+  if (req.user && isAdmin(req.user.roles)) return false;
+  const adminRole = await prisma.userRole.findFirst({
+    where: { userId: targetUserId, role: { key: "ADMIN" } },
+    select: { userId: true },
+  });
+  if (!adminRole) return false;
+  res.status(403).json({ message: "Only an admin can change an admin account" });
+  return true;
+}
+
 usersRouter.get("/", requireAuth, async (req: AuthenticatedRequest, res) => {
   if (!req.user || !hasPermission(req.user.roles, "repairs:assign")) {
     res.status(403).json({ message: "Forbidden" });
@@ -69,6 +86,12 @@ usersRouter.post("/", requireAuth, async (req: AuthenticatedRequest, res) => {
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     res.status(400).json({ message: `Validation failed: ${issues.join("; ")}` });
+    return;
+  }
+
+  // Only an admin may hand out the ADMIN role (supervisors manage users but cannot create admins)
+  if (parsed.data.role === "ADMIN" && !isAdmin(req.user.roles)) {
+    res.status(403).json({ message: "Only an admin can grant the ADMIN role" });
     return;
   }
 
@@ -169,6 +192,8 @@ usersRouter.patch("/:id/status", requireAuth, async (req: AuthenticatedRequest, 
     return;
   }
 
+  if (await blockedFromAdminAccount(req, res, userId)) return;
+
   const user = await prisma.user.update({
     where: { id: userId },
     data: { isActive: parsed.data.isActive },
@@ -200,6 +225,8 @@ usersRouter.patch("/:id/profile", requireAuth, async (req: AuthenticatedRequest,
     res.status(400).json({ message: "Nothing to update" });
     return;
   }
+
+  if (await blockedFromAdminAccount(req, res, String(req.params.id))) return;
 
   try {
     const user = await prisma.user.update({
@@ -236,6 +263,8 @@ usersRouter.post("/:id/reset-password", requireAuth, async (req: AuthenticatedRe
   }
 
   const userId = String(req.params.id);
+  if (await blockedFromAdminAccount(req, res, userId)) return;
+
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
   let user: { id: string; username: string; fullName: string };
   try {
@@ -283,6 +312,13 @@ usersRouter.patch("/:id/roles", requireAuth, async (req: AuthenticatedRequest, r
   });
   if (!user) {
     res.status(404).json({ message: "User not found" });
+    return;
+  }
+
+  // Only an admin may grant the ADMIN role or change the roles of an admin account
+  if (await blockedFromAdminAccount(req, res, userId)) return;
+  if (parsed.data.roles.includes("ADMIN") && !isAdmin(req.user.roles)) {
+    res.status(403).json({ message: "Only an admin can grant the ADMIN role" });
     return;
   }
 
@@ -360,6 +396,8 @@ usersRouter.delete("/:id", requireAuth, async (req: AuthenticatedRequest, res) =
     res.status(400).json({ message: "You cannot delete your own account" });
     return;
   }
+
+  if (await blockedFromAdminAccount(req, res, userId)) return;
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

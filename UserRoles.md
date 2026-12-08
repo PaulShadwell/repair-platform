@@ -49,7 +49,7 @@ This document describes the current role-based access control (RBAC) rules enfor
 ### SUPERVISOR
 
 - Full day-to-day repair permissions (create, assign, print, update POS and repair/work fields)
-- Full user management (`users:manage`)
+- User management (`users:manage`) for non-admin accounts only
 - Can manage printer profiles and pairing codes
 - Cannot delete repairs (admin-only)
 - Cannot access archived view (admin-only)
@@ -84,6 +84,8 @@ Safeguards:
 
 - You cannot deactivate your own account
 - You cannot remove your own `ADMIN` role
+- Only an `ADMIN` can grant the `ADMIN` role (a `SUPERVISOR` cannot create admins or promote anyone to admin)
+- The admin account is the break-glass account: only an `ADMIN` can edit, change the roles of, reset the password of, deactivate or delete an account that has the `ADMIN` role
 
 ## Notes
 

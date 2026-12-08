@@ -2282,6 +2282,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // The site icons are rendered server-side from the logo; re-request them after the logo changed
+  function refreshSiteIcons(): void {
+    const version = Date.now();
+    document
+      .querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')
+      .forEach((link) => {
+        link.href = `${link.href.split("?")[0]}?v=${version}`;
+      });
+  }
+
   async function saveBranding(): Promise<void> {
     try {
       if (brandLogoFile) {
@@ -2291,6 +2301,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
         setBrandLogoSrc(`${api.defaults.baseURL}/branding/logo?_=${Date.now()}`);
         setBrandLogoFile(null);
+        refreshSiteIcons();
       }
       if (brandingDraft.appName.trim()) {
         const res = await api.put<Record<string, string>>("/branding", {
@@ -2309,6 +2320,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await api.delete("/branding/logo");
       setBrandLogoSrc(DEFAULT_LOGO_SRC);
       setBrandLogoFile(null);
+      refreshSiteIcons();
       showToast(t("brandingLogoRemoved"), "success");
     } catch {
       showToast(t("brandingSaveFailed"), "error");
@@ -2413,6 +2425,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (res.data.logoKey) setBrandLogoSrc(`${api.defaults.baseURL}/branding/logo?_=${Date.now()}`);
     }).catch(() => { /* keep defaults */ });
   }, []);
+
+  // Browser tab title and the name offered by "Add to Home Screen" follow the admin's app name
+  useEffect(() => {
+    document.title = brandAppName;
+    document
+      .querySelector('meta[name="apple-mobile-web-app-title"]')
+      ?.setAttribute("content", brandAppName);
+  }, [brandAppName]);
 
   // Token effect: bootstrap or clear
   useEffect(() => {
